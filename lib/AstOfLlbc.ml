@@ -438,8 +438,8 @@ let lookup_field env typ_id field_id =
   let ty_decl = env.get_nth_type typ_id in
   let fields =
     match ty_decl.kind with
-    | Struct fields -> fields
-    | _ -> failwith "not a struct"
+    | Struct fields | Union fields -> fields
+    | _ -> failwith "not a struct or union"
   in
   let i = C.FieldId.to_int field_id in
   let field = List.nth fields i in
@@ -2579,6 +2579,25 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
   | Aggregate
       ( AggregatedAdt
           ( { id = TAdtId typ_id; generics = { types = typ_args; const_generics; _ } },
+            None,
+            Some field_id ),
+        [ arg ] ) ->
+      (* A union aggregate initializes exactly the selected field, not every field.
+         Keep the field name so KaRaMeL emits a designated union initializer. *)
+      let { C.item_meta; kind; _ } = env.get_nth_type typ_id in
+      begin match kind with
+      | Union _ ->
+          let typ_lid = lid_of_name env item_meta.name in
+          let typ_args = List.map (typ_of_ty env) typ_args in
+          let cg_args = List.map (cg_of_const_generic env) const_generics in
+          let t = K.fold_tapp (typ_lid, typ_args, cg_args) in
+          let field = lookup_field env typ_id field_id in
+          K.with_type t (K.EFlat [ Some field, expression_of_operand env arg ])
+      | _ -> failwith "selected-field aggregate is not a union"
+      end
+  | Aggregate
+      ( AggregatedAdt
+          ( { id = TAdtId typ_id; generics = { types = typ_args; const_generics; _ } },
             variant_id,
             None ),
         args ) ->
@@ -3168,7 +3187,17 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
       let env = push_type_binders env type_params in
 
       match kind with
-      | Union _ | Opaque | TDeclError _ -> None
+      | Opaque | TDeclError _ -> None
+      | Union fields ->
+          (* Retain overlapping storage: a Rust union must remain a C union. *)
+          let fields =
+            List.mapi
+              (fun i ({ C.field_ty; _ } as field) ->
+                struct_field_name i field, typ_of_ty env field_ty)
+              fields
+          in
+          Some
+            (K.DType (name, [], List.length const_generics, List.length type_params, Union fields))
       | Struct fields ->
           let fields =
             List.mapi

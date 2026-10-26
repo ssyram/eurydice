@@ -1763,6 +1763,10 @@ let hoist =
                       | Some f, (t, _) -> Hashtbl.replace field_types (name, f) t
                       | _ -> ())
                     fields
+              | DType (name, _, _, _, Union fields) ->
+                  (* Union initializers need the same array-field information as
+                     struct initializers when KaRaMeL hoists their operands. *)
+                  List.iter (fun (f, t) -> Hashtbl.replace field_types (name, f) t) fields
               | _ -> ())
             decls)
         files;
