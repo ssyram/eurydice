@@ -1,0 +1,6 @@
+--forward-type
+foreign_types_shared::Opaque
+--forward-type
+std::path::Path
+--forward-type
+std::ffi::os_str::OsStr

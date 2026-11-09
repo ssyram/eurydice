@@ -2019,6 +2019,75 @@ let remove_discriminant_reads (map : Krml.DataTypes.map) files =
     () files
 
 (* Remove the unused DType declarations *)
+
+(** Expand available expression-bodied functions only inside global initializers. Preserve runtime
+    function bodies and escaping function pointers. Imperative bodies and recursive cycles remain
+    calls, so this pass never pretends to evaluate loops or synthesize missing external bodies. *)
+let inline_global_initializer_calls files =
+  let open Krml in
+  let imperative =
+    object
+      inherit [_] reduce as super
+      method private zero = false
+      method private plus = ( || )
+
+      method! visit_expr env e =
+        match e.node with
+        | EAssign _
+        | EBufWrite _
+        | EBufBlit _
+        | EBufCreate _
+        | EWhile _
+        | EFor _
+        | EReturn _
+        | EBreak
+        | EContinue
+        | EAbort _
+        | EAny -> true
+        | _ -> super#visit_expr env e
+    end
+  in
+  let bodies =
+    Helpers.build_map files (fun map -> function
+      | DFunction (_, _, 0, 0, _, lid, binders, body) when not (imperative#visit_expr_w () body) ->
+          Hashtbl.add map lid (List.length binders, body)
+      | _ -> ())
+  in
+  let visitor =
+    object (self)
+      inherit [_] map as super
+
+      method! visit_expr ((active, _) as env) e =
+        let e = super#visit_expr env e in
+        match e.node with
+        | EApp ({ node = EQualified lid; _ }, arguments) when not (Idents.LidSet.mem lid active) ->
+            begin match Hashtbl.find_opt bodies lid with
+            | Some (arity, body) when List.length arguments = arity ->
+                (* Pure constant expressions may be duplicated. A temporary global for such an
+                   argument would itself turn a valid C constant expression into a variable read. *)
+                let body =
+                  if List.for_all Helpers.is_readonly_c_expression arguments then
+                    DeBruijn.subst_n body arguments
+                  else
+                    Helpers.safe_substitution arguments body e.typ
+                in
+                self#visit_expr_w (Idents.LidSet.add lid active) body
+            | _ -> e
+            end
+        | _ -> e
+    end
+  in
+  List.map
+    (fun (name, decls) ->
+      ( name,
+        List.map
+          (function
+            | DGlobal (flags, lid, n, typ, body) ->
+                DGlobal (flags, lid, n, typ, visitor#visit_expr_w Idents.LidSet.empty body)
+            | decl -> decl)
+          decls ))
+    files
+
 let drop_unused_type files =
   let open Krml in
   let seen = Hashtbl.create 41 in

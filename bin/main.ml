@@ -236,6 +236,8 @@ Supported options:|}
   let files = (Krml.DataTypes.remove_unit_fields tbl)#visit_files () files in
   Eurydice.Logging.log "Phase2.13" "%a" pfiles files;
   let files = Krml.Inlining.inline files in
+  let files = Eurydice.Cleanup2.inline_global_initializer_calls files in
+  Eurydice.Logging.log "Phase2.14Globals" "%a" pfiles files;
   let files =
     match config with
     | None -> files
