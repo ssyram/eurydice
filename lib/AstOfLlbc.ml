@@ -2423,6 +2423,76 @@ let maybe_reborrow_slice t_dst e_src =
                mk (with_type e_src.typ (EBound 0)) ))
   | _ -> e_src
 
+(** Rebuild equal-sized integer/bool representations through single-field struct wrappers. This is
+    not a general numeric cast: floats, pointers, unions, opaque fields and unresolved sizes are
+    rejected. Rust has already checked that the source and target layouts have equal sizes;
+    reconstructing each wrapper avoids pointer punning and remains a C constant expression. *)
+let scalar_wrapper_transmute env operand destination =
+  let scalar_bytes = function
+    | K.TBool -> Some 1
+    | K.TInt ((UInt8 | UInt16 | UInt32 | UInt64 | Int8 | Int16 | Int32 | Int64) as width) ->
+        Some (Krml.Constant.bytes_of_width width)
+    | _ -> None
+  in
+  let field ty =
+    match ty with
+    | C.TAdt { id; generics; builtin = None } ->
+        let decl = env.get_nth_type id in
+        begin match decl.kind with
+        | C.Struct [ field ] ->
+            Some
+              ( struct_field_name 0 field,
+                C.tsubst
+                  (List.map
+                     (fun (constant : C.constant_expr) -> constant.kind)
+                     generics.const_generics)
+                  generics.types field.field_ty )
+        | _ -> None
+        end
+    | _ -> None
+  in
+  let rec unwrap seen ty value =
+    if List.mem ty seen then
+      None
+    else
+      match
+        ty
+      with
+      | C.TScalar _ -> Some value
+      | _ ->
+          Option.bind (field ty) (fun (name, field_ty) ->
+              unwrap (ty :: seen) field_ty
+                (K.with_type (typ_of_ty env field_ty) (K.EField (value, name))))
+  in
+  Option.bind
+    (unwrap [] (ty_of_operand operand) (expression_of_operand env operand))
+    (fun value ->
+      let rec wrap seen ty =
+        if List.mem ty seen then
+          None
+        else
+          match
+            ty
+          with
+          | C.TScalar _ ->
+              let typ = typ_of_ty env ty in
+              begin match scalar_bytes value.K.typ, scalar_bytes typ with
+              | Some source, Some target when source = target ->
+                  Some
+                    (if value.K.typ = typ then
+                       value
+                     else
+                       K.with_type typ (K.ECast (value, typ)))
+              | _ -> None
+              end
+          | _ ->
+              Option.bind (field ty) (fun (name, field_ty) ->
+                  Option.map
+                    (fun value -> K.with_type (typ_of_ty env ty) (K.EFlat [ Some name, value ]))
+                    (wrap (ty :: seen) field_ty))
+      in
+      wrap [] destination)
+
 let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
   match p with
   | Use (op, _) -> expression_of_operand env op
@@ -2466,6 +2536,14 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
          | _ -> false ->
       let dst = typ_of_ty env to_ in
       K.with_type dst (K.ECast (expression_of_operand env e, dst))
+  | UnaryOp (Cast (CastTransmute destination as cast), operand) ->
+      begin match scalar_wrapper_transmute env operand destination with
+      | Some value -> value
+      | None when erase_cast_regions (ty_of_operand operand) = erase_cast_regions expected_ty ->
+          expression_of_operand env operand
+      | None ->
+          failwith ("unknown cast: `" ^ Charon.Print.cast_kind_to_string env.format_env cast ^ "`")
+      end
   | UnaryOp (Cast CastFnDefToFnPtr, e) ->
       (* From FnDef to FnPtr *)
       let from = ty_of_operand e in
@@ -2865,27 +2943,43 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
       let e = expression_of_operand env (Krml.KList.one args) in
       Krml.Helpers.with_unit K.(EAssign (dest, with_type (TInt w) (ECast (e, TInt w))))
   | Call ({ func = FnOpRegular fn_ptr; args; dest; _ }, _) ->
-      (* For now, we take trait type arguments to be part of the code-gen *)
-      let hd, _is_known_builtin, output_t = expression_of_fn_ptr env fn_ptr in
-      let dest = expression_of_place env dest in
-      let args = List.map (expression_of_operand env) args in
-      (* This needs to match what is done in the FunGroup case (i.e. when we extract
+      let transmuted =
+        match args with
+        | [ operand ]
+          when match fn_ptr.kind with
+               | Fun id ->
+                   begin match (env.get_nth_function id).body with
+                   | IntrinsicBody ("transmute", _) -> true
+                   | _ -> false
+                   end
+               | _ -> false -> scalar_wrapper_transmute env operand dest.ty
+        | _ -> None
+      in
+      begin match transmuted with
+      | Some rhs -> Krml.Helpers.with_unit K.(EAssign (expression_of_place env dest, rhs))
+      | None ->
+          (* For now, we take trait type arguments to be part of the code-gen *)
+          let hd, _is_known_builtin, output_t = expression_of_fn_ptr env fn_ptr in
+          let dest = expression_of_place env dest in
+          let args = List.map (expression_of_operand env) args in
+          (* This needs to match what is done in the FunGroup case (i.e. when we extract
          a definition). There are two behaviors depending on whether the function is
          builtin or not. *)
-      (* Krml.KPrint.bprintf "Call to %s is builtin %b\n" (string_of_fn_ptr env fn_ptr) is_builtin; *)
-      let args =
-        if args = [] then
-          [ Krml.Helpers.eunit ]
-        else
-          args
-      in
-      let rhs =
-        if args = [] then
-          hd
-        else
-          K.with_type output_t (K.EApp (hd, args))
-      in
-      Krml.Helpers.with_unit K.(EAssign (dest, rhs))
+          (* Krml.KPrint.bprintf "Call to %s is builtin %b\n" (string_of_fn_ptr env fn_ptr) is_builtin; *)
+          let args =
+            if args = [] then
+              [ Krml.Helpers.eunit ]
+            else
+              args
+          in
+          let rhs =
+            if args = [] then
+              hd
+            else
+              K.with_type output_t (K.EApp (hd, args))
+          in
+          Krml.Helpers.with_unit K.(EAssign (dest, rhs))
+      end
   | Call (({ func = FnOpDynamic _; _ } as call), _) -> expression_of_fn_op_dynamic env call
   | Panic _ | UndefinedBehavior | UnwindTerminate -> with_any (K.EAbort (None, Some "panic!"))
   | Return ->

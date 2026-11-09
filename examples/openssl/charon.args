@@ -53,3 +53,5 @@
 --include=core::mem::maybe_uninit::_::uninit
 --include=std::sync::once::_::new
 --include=std::sys::sync::once::futex::_::new
+--include=core::sync::atomic::_::new
+--include=std::sys::sync::once::futex::INCOMPLETE
