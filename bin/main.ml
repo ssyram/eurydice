@@ -27,6 +27,9 @@ Supported options:|}
         Arg.Set_string Krml.Options.header,
         " path to a header file to be prepended to the generated C" );
       "--config", Arg.Set_string O.config, " YAML configuration file";
+      ( "--forward-type",
+        Arg.String (fun name -> O.forward_types := name :: !O.forward_types),
+        " Rust name pattern for an opaque C forward declaration (repeatable)" );
       ( "--keep-going",
         Arg.Set O.keep_going,
         " keep going even though extracting some definitions might fail" );

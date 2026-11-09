@@ -4,3 +4,6 @@ let comments = ref false
 let fatal_errors = ref false
 let keep_going = ref false
 let no_const = ref false
+
+(* Rust name patterns for opaque types that may be declared as incomplete C structs. *)
+let forward_types : string list ref = ref []

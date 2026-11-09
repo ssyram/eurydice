@@ -3180,6 +3180,23 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
       let env = push_type_binders env type_params in
 
       match kind with
+      | Opaque
+        when item_meta.is_extern
+             || List.exists
+                  (fun pattern ->
+                    Charon.NameMatcher.match_name env.name_ctx RustNames.config
+                      (Charon.NameMatcher.parse_pattern pattern)
+                      item_meta.name)
+                  !Options.forward_types ->
+          (* Incomplete C structs preserve opaque pointer identity without inventing a layout.
+             By-value uses still require a real definition and must fail C compilation. *)
+          Some
+            (K.DType
+               ( name,
+                 [],
+                 List.length const_generics,
+                 List.length type_params,
+                 Forward Krml.Common.FStruct ))
       | Opaque | TDeclError _ -> None
       | Union fields ->
           (* Retain overlapping storage: a Rust union must remain a C union. *)
