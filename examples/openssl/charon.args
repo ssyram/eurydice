@@ -64,3 +64,7 @@
 --include=core::num::*::MAX
 --include=core::num::*::MIN
 --include=core::num::*::BITS
+--include=core::num::_::to_be_bytes
+--include=core::num::_::to_ne_bytes
+--include=core::num::_::to_be
+--include=core::num::_::swap_bytes

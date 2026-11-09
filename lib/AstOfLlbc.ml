@@ -2548,6 +2548,111 @@ let scalar_wrapper_transmute env operand destination =
       in
       wrap [] destination)
 
+(** Copy the object representation between fixed-width integers and equal-sized byte arrays. Fresh
+    locals keep evaluation single-shot and avoid aliasing violations. This runtime lowering
+    deliberately does not pretend that memcpy is a C static constant expression. *)
+let byte_array_transmute env operand destination =
+  let scalar_size = function
+    | C.TScalar (C.TInteger _) as ty ->
+        begin match typ_of_ty env ty with
+        | K.TInt ((UInt8 | UInt16 | UInt32 | UInt64 | Int8 | Int16 | Int32 | Int64) as width) ->
+            Some (Krml.Constant.bytes_of_width width)
+        | _ -> None
+        end
+    | _ -> None
+  in
+  let byte_array = function
+    | C.TArray (C.TScalar (C.TInteger (Unsigned U8)), { kind = CInteger count; _ }, _) ->
+        Some (Charon.Scalars.get_val count)
+    | _ -> None
+  in
+  let source = ty_of_operand operand in
+  let bytes =
+    match
+      scalar_size source, byte_array destination, byte_array source, scalar_size destination
+    with
+    | Some size, Some count, _, _ when Z.equal count (Z.of_int size) -> Some size
+    | _, _, Some count, Some size when Z.equal count (Z.of_int size) -> Some size
+    | _ -> None
+  in
+  Option.map
+    (fun size ->
+      let source_type = typ_of_ty env source and result_type = typ_of_ty env destination in
+      let source_binder, source_value = Krml.Helpers.mk_binding "source_bits" source_type in
+      let result_binder, result = Krml.Helpers.mk_binding ~mut:true "result_bits" result_type in
+      let buffer ~const ty value =
+        match byte_array ty with
+        | Some _ ->
+            K.with_type
+              (K.TArray (K.TInt UInt8, (SizeT, string_of_int size)))
+              (K.EField (value, "data"))
+        | None ->
+            let typ = K.TBuf (K.TInt UInt8, const) in
+            let address = K.with_type (K.TBuf (value.K.typ, const)) (K.EAddrOf value) in
+            K.with_type typ (K.ECast (address, typ))
+      in
+      let copy =
+        Krml.Helpers.with_unit
+          (K.EBufBlit
+             ( buffer ~const:true source source_value,
+               Krml.Helpers.zero_usize,
+               buffer ~const:false destination result,
+               Krml.Helpers.zero_usize,
+               Krml.Helpers.mk_sizet size ))
+      in
+      Krml.Helpers.nest
+        [
+          source_binder, expression_of_operand env operand;
+          result_binder, K.with_type result_type K.EAny;
+        ]
+        result_type
+        (K.with_type result_type (K.ESequence [ copy; result ])))
+    bytes
+
+(** Select a supported, representation-preserving transmute lowering without assuming layouts for
+    opaque or arbitrary aggregate types. *)
+let expression_of_transmute env operand destination =
+  match scalar_wrapper_transmute env operand destination with
+  | Some _ as result -> result
+  | None -> byte_array_transmute env operand destination
+
+(** Reverse bytes of fixed-width integers with unsigned shifts. Bind the argument once and return
+    None for unsupported widths; no host endianness assumption is needed. *)
+let integer_byte_swap (argument : K.expr) =
+  match argument.typ with
+  | K.TInt ((UInt8 | UInt16 | UInt32 | UInt64 | Int8 | Int16 | Int32 | Int64) as width) ->
+      let bytes = Krml.Constant.bytes_of_width width in
+      let unsigned_width =
+        match bytes with
+        | 1 -> Krml.Constant.UInt8
+        | 2 -> Krml.Constant.UInt16
+        | 4 -> Krml.Constant.UInt32
+        | _ -> Krml.Constant.UInt64
+      in
+      let unsigned_type = K.TInt unsigned_width in
+      let binder, value = Krml.Helpers.mk_binding "swap_bytes" unsigned_type in
+      let constant n = K.with_type unsigned_type (K.EConstant (unsigned_width, string_of_int n)) in
+      let pieces =
+        List.init bytes (fun index ->
+            let byte =
+              mk_op_app Krml.Constant.BAnd
+                (mk_op_app Krml.Constant.BShiftR value [ constant (8 * index) ])
+                [ constant 255 ]
+            in
+            mk_op_app Krml.Constant.BShiftL byte [ constant (8 * (bytes - index - 1)) ])
+      in
+      let result =
+        List.fold_left
+          (fun a b -> mk_op_app Krml.Constant.BOr a [ b ])
+          (List.hd pieces) (List.tl pieces)
+      in
+      Some
+        (Krml.Helpers.nest
+           [ binder, K.with_type unsigned_type (K.ECast (argument, unsigned_type)) ]
+           argument.typ
+           (K.with_type argument.typ (K.ECast (result, argument.typ))))
+  | _ -> None
+
 (** Return the compiler-provided intrinsic name, independently of mono name suffixes. *)
 let intrinsic_name env (pointer : C.fn_ptr) =
   match pointer.kind with
@@ -2644,7 +2749,7 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
       let dst = typ_of_ty env to_ in
       K.with_type dst (K.ECast (expression_of_operand env e, dst))
   | UnaryOp (Cast (CastTransmute destination as cast), operand) ->
-      begin match scalar_wrapper_transmute env operand destination with
+      begin match expression_of_transmute env operand destination with
       | Some value -> value
       | None when erase_cast_regions (ty_of_operand operand) = erase_cast_regions expected_ty ->
           expression_of_operand env operand
@@ -3067,7 +3172,8 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
   | Call ({ func = FnOpRegular fn_ptr; args; dest; _ }, _) ->
       let intrinsic =
         match intrinsic_name env fn_ptr, args with
-        | Some "transmute", [ operand ] -> scalar_wrapper_transmute env operand dest.ty
+        | Some "transmute", [ operand ] -> expression_of_transmute env operand dest.ty
+        | Some "bswap", [ operand ] -> integer_byte_swap (expression_of_operand env operand)
         | ( Some (("add_with_overflow" | "sub_with_overflow" | "mul_with_overflow") as name),
             [ left; right ] ) ->
             let op =
