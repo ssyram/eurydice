@@ -36,3 +36,13 @@
 --include=std::sync::once::Once
 --include=std::sync::poison::Flag
 --include=std::sys::sync::mutex::futex::Mutex
+--include=std::hash::random::RandomState
+--include=hashbrown::raw::RawTable
+--include=std::sync::lazy_lock::Data
+--include=openssl_sys
+--include=bitflags::traits::_::EMPTY
+--include=std::sys::sync::once::futex::Once
+--include=core::sync::atomic::Atomic
+--include=core::sync::atomic::private::Align1
+--include=core::sync::atomic::private::Align4
+--include=hashbrown::raw::RawTableInner

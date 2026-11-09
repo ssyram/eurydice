@@ -2088,6 +2088,59 @@ let inline_global_initializer_calls files =
           decls ))
     files
 
+(** Inline immutable global values inside other initializers, where C does not consider a const
+    object read a constant expression. Preserve address expressions and leave cycles unresolved. *)
+let inline_global_initializer_values files =
+  let open Krml in
+  let values =
+    Helpers.build_map files (fun map -> function
+      | DGlobal (flags, lid, 0, _, body)
+        when List.exists
+               (function
+                 | Common.Const _ | Common.Macro -> true
+                 | _ -> false)
+               flags -> Hashtbl.add map lid body
+      | _ -> ())
+  in
+  let visitor =
+    object (self)
+      inherit [_] map as super
+
+      (* Preserve the identity of named storage, while still evaluating value expressions
+         inside an addressed compound literal. Indices are values, not lvalue roots. *)
+      method private visit_address active e =
+        let node =
+          match e.node with
+          | EQualified _ | EBound _ -> e.node
+          | EField (base, field) -> EField (self#visit_address active base, field)
+          | EBufRead (base, index) ->
+              EBufRead (self#visit_address active base, self#visit_expr_w active index)
+          | _ -> (self#visit_expr_w active e).node
+        in
+        { e with node }
+
+      method! visit_expr ((active, _) as env) e =
+        match e.node with
+        | EAddrOf operand -> { e with node = EAddrOf (self#visit_address active operand) }
+        | EQualified lid when not (Idents.LidSet.mem lid active) ->
+            begin match Hashtbl.find_opt values lid with
+            | Some body -> self#visit_expr_w (Idents.LidSet.add lid active) body
+            | None -> e
+            end
+        | _ -> super#visit_expr env e
+    end
+  in
+  List.map
+    (fun (name, decls) ->
+      ( name,
+        List.map
+          (function
+            | DGlobal (flags, lid, n, typ, body) when not (List.mem Common.Macro flags) ->
+                DGlobal (flags, lid, n, typ, visitor#visit_expr_w (Idents.LidSet.singleton lid) body)
+            | decl -> decl)
+          decls ))
+    files
+
 let drop_unused_type files =
   let open Krml in
   let seen = Hashtbl.create 41 in
