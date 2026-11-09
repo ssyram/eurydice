@@ -2195,6 +2195,44 @@ let inline_global_initializer_calls files =
     object read a constant expression. Preserve address expressions and leave cycles unresolved. *)
 let inline_global_initializer_values files =
   let open Krml in
+  (* A closed literal has no variable data reads or allocations whose identity could change.
+     Function names denote constant addresses; storage-backed buffer literals are not copied. *)
+  let rec literal e =
+    match e.node with
+    | EConstant _ | EBool _ | EUnit | EString _ | EEnum _ | EBufNull | EOp _ -> true
+    | EQualified _ ->
+        begin match e.typ with
+        | TArrow _ -> true
+        | _ -> false
+        end
+    | ECast (value, _) -> literal value
+    | EFlat fields -> List.for_all (fun (_, value) -> literal value) fields
+    | ETuple values -> List.for_all literal values
+    | EBufCreateL (_, values) when Helpers.is_array e.typ -> List.for_all literal values
+    | EApp ({ node = EOp (op, _); _ }, values) when Constant.is_pure_op op ->
+        List.for_all literal values
+    | _ -> false
+  in
+  let needs_storage =
+    object
+      inherit [_] reduce as super
+      method private zero = false
+      method private plus = ( || )
+      method! extend depth _ = depth + 1
+      method! visit_EAddrOf (depth, _) operand = DeBruijn.occurs depth operand
+      method! visit_EAssign _ _ _ = true
+      method! visit_EBufWrite _ _ _ _ = true
+      method! visit_EBufBlit _ _ _ _ _ _ = true
+      method! visit_EBufFill _ _ _ _ = true
+      method! visit_EWhile _ _ _ = true
+      method! visit_EFor _ _ _ _ _ _ = true
+
+      method! visit_EApp env callee args =
+        match callee.node with
+        | EOp ((Assign | PreIncr | PreDecr | PostIncr | PostDecr), _) -> true
+        | _ -> super#visit_EApp env callee args
+    end
+  in
   let values =
     Helpers.build_map files (fun map -> function
       | DGlobal (flags, lid, 0, _, body)
@@ -2230,7 +2268,14 @@ let inline_global_initializer_values files =
             | Some body -> self#visit_expr_w (Idents.LidSet.add lid active) body
             | None -> e
             end
-        | _ -> super#visit_expr env e
+        | _ ->
+            let e = super#visit_expr env e in
+            begin match e.node with
+            | ELet (_, initial, body)
+              when literal initial && not (needs_storage#visit_expr_w 0 body) ->
+                self#visit_expr env (DeBruijn.subst initial 0 body)
+            | _ -> e
+            end
     end
   in
   List.map
