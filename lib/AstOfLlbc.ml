@@ -2287,6 +2287,58 @@ let global_is_const env id =
   | NamedConst | AnonConst -> true
   | Static _ | VTableGlobal -> false
 
+(** A static needs writable C storage when it is mutable or contains an UnsafeCell by value. Follow
+    actual fields, not pointer targets or unused generic arguments. Unknown by-value layouts
+    conservatively remain writable; recursive type paths terminate at the seen set. *)
+let global_needs_writable_storage env (global : C.global_decl) =
+  let rec contains_cell seen ty =
+    if List.mem ty seen then
+      false
+    else
+      let recurse = contains_cell (ty :: seen) in
+      match ty with
+      | C.TAdt { id; generics; builtin = None } ->
+          let decl = env.get_nth_type id in
+          begin match decl.item_meta.lang_item with
+          | Some (RustcLangItemUnsafeCell | RustcLangItemCovariantUnsafeCell) -> true
+          | _ ->
+              let fields_contain_cell fields =
+                List.exists
+                  (fun (field : C.field) ->
+                    recurse
+                      (C.tsubst
+                         (List.map
+                            (fun (constant : C.constant_expr) -> constant.kind)
+                            generics.const_generics)
+                         generics.types field.field_ty))
+                  fields
+              in
+              begin match decl.kind with
+              | Struct fields | Union fields -> fields_contain_cell fields
+              | Enum variants ->
+                  List.exists
+                    (fun (variant : C.variant) -> fields_contain_cell variant.fields)
+                    variants
+              | Alias ty ->
+                  recurse
+                    (C.tsubst
+                       (List.map
+                          (fun (constant : C.constant_expr) -> constant.kind)
+                          generics.const_generics)
+                       generics.types ty)
+              | Opaque | TDeclError _ -> true
+              end
+          end
+      | C.TAdt { generics; builtin = Some TTuple; _ } -> List.exists recurse generics.types
+      | C.TArray (element, _, _) | C.TSlice (element, _) | C.TPattern (element, _) ->
+          recurse element
+      | C.TVar _ | C.TTraitType _ | C.TError _ -> true
+      | _ -> false
+  in
+  match global.global_kind with
+  | Static (is_mut, _, _) -> is_mut || contains_cell [] global.ty
+  | NamedConst | AnonConst | VTableGlobal -> false
+
 let ty_of_operand = function
   | C.Copy p | Move p -> p.ty
   | Constant c -> c.ty
@@ -3500,16 +3552,20 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
                        body ))))
   | IdGlobal id when Option.is_none (Charon.GAstUtils.init_fun_id_of_global (env.get_nth_global id))
     ->
-      (* Globals without initializers are constants *)
+      (* Evaluated globals retain the storage mutability of their original declaration. *)
       let global = env.get_nth_global id in
       let body = expression_of_typed_constant env global.value in
       let flags =
-        [ Krml.Common.Private; Const "" ]
+        [ Krml.Common.Private ]
+        @ (if global_needs_writable_storage env global then
+             []
+           else
+             [ Krml.Common.Const "" ])
         @
-        if is_aggregate_constant global.value then
-          []
-        else
-          [ Macro ]
+        match global.global_kind with
+        | (NamedConst | AnonConst) when not (is_aggregate_constant global.value) ->
+            [ Krml.Common.Macro ]
+        | _ -> []
       in
       Some (K.DGlobal (flags, lid_of_name env global.item_meta.name, 0, body.typ, body))
   | IdGlobal id ->
@@ -3521,7 +3577,10 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
         (Charon.Print.global_decl_to_string env.format_env "  " "  " def);
       let ty = typ_of_ty env ty in
       let flags =
-        [ Krml.Common.Const "" ]
+        (if global_needs_writable_storage env global then
+           []
+         else
+           [ Krml.Common.Const "" ])
         @
         match global.global_kind with
         | NamedConst | AnonConst ->
