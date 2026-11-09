@@ -1675,6 +1675,44 @@ let cosmetic =
       | _ -> super#visit_expr ((), e.typ) e
   end
 
+(** Give a borrowed sole unit parameter stable local storage before C erases the parameter. All
+    borrows share one object; ordinary unit uses and the function's zero-argument ABI remain
+    unchanged. Non-unit and multi-argument functions need no such adaptation. *)
+let materialize_borrowed_unit_parameters files =
+  let open Krml in
+  let materialize body =
+    let borrowed = ref false in
+    let rewrite =
+      object
+        inherit DeBruijn.map_counting as super
+
+        method! visit_EAddrOf ((depth, _) as env) operand =
+          match operand.node with
+          | EBound index when operand.typ = TUnit && index = depth + 1 ->
+              borrowed := true;
+              EAddrOf (with_type TUnit (EBound depth))
+          | _ -> super#visit_EAddrOf env operand
+      end
+    in
+    let rewritten = rewrite#visit_expr_w 0 (DeBruijn.lift 1 body) in
+    if not !borrowed then
+      body
+    else
+      let binder = Helpers.fresh_binder ~mut:true "unit_parameter" TUnit in
+      let initial = Helpers.eunit in
+      with_type body.typ (ELet (binder, initial, rewritten))
+  in
+  List.map
+    (fun (name, decls) ->
+      ( name,
+        List.map
+          (function
+            | DFunction (cc, flags, n_cgs, n, ret, lid, [ arg ], body) when arg.typ = TUnit ->
+                DFunction (cc, flags, n_cgs, n, ret, lid, [ arg ], materialize body)
+            | decl -> decl)
+          decls ))
+    files
+
 (* This is a potentially tricky phase because if it's too aggressive, it'll
    generate a copy -- for instance, f(&x[3]) is not the same as let tmp = x[3];
    f(&tmp). Such cases might be hidden behind macros! (Like
