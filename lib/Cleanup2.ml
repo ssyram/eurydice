@@ -2078,6 +2078,54 @@ let remove_discriminant_reads (map : Krml.DataTypes.map) files =
     calls, so this pass never pretends to evaluate loops or synthesize missing external bodies. *)
 let inline_global_initializer_calls files =
   let open Krml in
+  (* Discard stores to local bookkeeping variables that are never read or borrowed. This only
+     normalizes the candidate body used for constant expansion, not the runtime function. *)
+  let without_unread_local_writes =
+    object (self)
+      inherit [_] map
+
+      method! visit_ELet ((), _) binder initial body =
+        let initial = self#visit_expr_w () initial in
+        let body = self#visit_expr_w () body in
+        let reads =
+          object (reader)
+            inherit [_] reduce as super
+            method private zero = false
+            method private plus = ( || )
+            method! extend depth _ = depth + 1
+            method! visit_EBound (depth, _) index = depth = index
+
+            method! visit_EAssign ((depth, _) as env) lhs rhs =
+              match lhs.node with
+              | EBound index when index = depth -> reader#visit_expr_w depth rhs
+              | _ -> super#visit_EAssign env lhs rhs
+          end
+        in
+        if reads#visit_expr_w 0 body then
+          ELet (binder, initial, body)
+        else
+          let remove_writes =
+            object (writer)
+              inherit DeBruijn.map_counting as super
+
+              method! visit_EAssign ((depth, _) as env) lhs rhs =
+                match lhs.node with
+                | EBound index when index = depth ->
+                    let rhs = writer#visit_expr_w depth rhs in
+                    if Helpers.is_readonly_c_expression rhs then
+                      EUnit
+                    else
+                      EIgnore rhs
+                | _ -> super#visit_EAssign env lhs rhs
+            end
+          in
+          let body = DeBruijn.subst Helpers.eunit 0 (remove_writes#visit_expr_w 0 body) in
+          if Helpers.is_readonly_c_expression initial then
+            body.node
+          else
+            ESequence [ Helpers.with_unit (EIgnore initial); body ]
+    end
+  in
   let imperative =
     object
       inherit [_] reduce as super
@@ -2102,8 +2150,10 @@ let inline_global_initializer_calls files =
   in
   let bodies =
     Helpers.build_map files (fun map -> function
-      | DFunction (_, _, 0, 0, _, lid, binders, body) when not (imperative#visit_expr_w () body) ->
-          Hashtbl.add map lid (List.length binders, body)
+      | DFunction (_, _, 0, 0, _, lid, binders, body) ->
+          let body = without_unread_local_writes#visit_expr_w () body in
+          if not (imperative#visit_expr_w () body) then
+            Hashtbl.add map lid (List.length binders, body)
       | _ -> ())
   in
   let visitor =
