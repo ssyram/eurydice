@@ -46,3 +46,10 @@
 --include=core::sync::atomic::private::Align1
 --include=core::sync::atomic::private::Align4
 --include=hashbrown::raw::RawTableInner
+--include=std::sync::lazy_lock::_::new
+--include=std::sync::once_lock::_::new
+--include=core::cell::_::new
+--include=core::mem::manually_drop::_::new
+--include=core::mem::maybe_uninit::_::uninit
+--include=std::sync::once::_::new
+--include=std::sys::sync::once::futex::_::new

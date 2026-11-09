@@ -1885,6 +1885,21 @@ let globalize_global_locals lid_origins files =
   in
   List.map (fun (name, decls) -> name, List.concat_map mapper decls) files
 
+(** Retain the struct boundary around a function pointer. Eliminating that boundary turns a function
+    returning the wrapper into a curried arrow, losing the returned pointer's arity. A forward
+    declaration uses the datatype compiler's existing non-elimination policy. *)
+let preserve_function_pointer_wrappers files =
+  List.map
+    (fun (name, decls) ->
+      ( name,
+        List.concat_map
+          (function
+            | DType (lid, flags, 0, 0, Flat [ (_, (TArrow _, _)) ]) as decl ->
+                [ DType (lid, flags, 0, 0, Forward Krml.Common.FStruct); decl ]
+            | decl -> [ decl ])
+          decls ))
+    files
+
 (* The elimination of single-field structs generates new types equations, which
    we need to substitute away. *)
 let fixup_monomorphization_map map =
