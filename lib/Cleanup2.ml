@@ -1900,6 +1900,84 @@ let preserve_function_pointer_wrappers files =
           decls ))
     files
 
+(** Record union names before datatype lowering creates unions for Rust enum payloads. *)
+let union_names files =
+  object
+    inherit [_] reduce
+    method private zero = Krml.Idents.LidSet.empty
+    method private plus = Krml.Idents.LidSet.union
+
+    method! visit_DType _ lid _ _ _ definition =
+      match definition with
+      | Union _ -> Krml.Idents.LidSet.singleton lid
+      | _ -> Krml.Idents.LidSet.empty
+  end
+    #visit_files
+    () files
+
+(** Erase unit fields only from original Rust unions that also have a non-unit member. Unit writes
+    have no bytes to store; a fresh unit constructor may choose zeroed inactive storage. Unit reads
+    preserve place evaluation without loading bytes. Borrowing an erased member is rejected instead
+    of inventing a physical field or silently changing pointer identity. *)
+let erase_unit_union_fields rust_unions files =
+  let open Krml in
+  let fields =
+    Helpers.build_map files (fun map -> function
+      | DType (lid, _, 0, 0, Union fields) when Idents.LidSet.mem lid rust_unions ->
+          let units, stored = List.partition (fun (_, typ) -> typ = TUnit) fields in
+          if units <> [] && stored <> [] then
+            Hashtbl.add map lid (List.map fst units)
+      | _ -> ())
+  in
+  let erased base field =
+    match base.typ with
+    | TQualified lid ->
+        begin match Hashtbl.find_opt fields lid with
+        | Some units -> List.mem field units
+        | None -> false
+        end
+    | _ -> false
+  in
+  let discard_place base =
+    let address = with_type (TBuf (base.typ, false)) (EAddrOf base) in
+    Helpers.with_unit (EIgnore address)
+  in
+  object (self)
+    inherit [_] map as super
+
+    method! visit_DType env lid flags n_cgs n definition =
+      let definition =
+        match definition, Hashtbl.find_opt fields lid with
+        | Union fields, Some units ->
+            Union (List.filter (fun (name, _) -> not (List.mem name units)) fields)
+        | _ -> definition
+      in
+      super#visit_DType env lid flags n_cgs n definition
+
+    method! visit_expr (((), _) as env) e =
+      match e.node with
+      | EAssign ({ node = EField (base, field); _ }, value) when erased base field ->
+          let base = self#visit_expr_w () base in
+          let value = self#visit_expr_w () value in
+          Helpers.with_unit
+            (ESequence [ Helpers.with_unit (EIgnore value); discard_place base; Helpers.eunit ])
+      | EAddrOf { node = EField (base, field); _ } when erased base field ->
+          failwith "Borrowing an erased zero-sized union field is not supported"
+      | EField (base, field) when erased base field ->
+          Helpers.with_unit (ESequence [ discard_place (self#visit_expr_w () base); Helpers.eunit ])
+      | EFlat [ (Some field, value) ] when erased e field ->
+          let value = self#visit_expr_w () value in
+          let zero = with_type (TInt UInt8) (EConstant (UInt8, "0")) in
+          let initial = with_type e.typ (EFlat [ None, zero ]) in
+          if Helpers.is_readonly_c_expression value then
+            initial
+          else
+            with_type e.typ (ESequence [ Helpers.with_unit (EIgnore value); initial ])
+      | _ -> super#visit_expr env e
+  end
+    #visit_files
+    () files
+
 (* The elimination of single-field structs generates new types equations, which
    we need to substitute away. *)
 let fixup_monomorphization_map map =
