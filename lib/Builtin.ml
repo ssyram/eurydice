@@ -225,7 +225,7 @@ let op_128_cfgs =
 let get_128_op (kind, op) : K.expr = expr_of_builtin @@ Op128Map.find (kind, op) op_128_cfgs
 
 (** Get the size of the given type, corresponding to `sizeof` in C. This corresponds to
-    `NullOp::SizeOf` in Charon, which is itself used in metadata field `size` in vtable. *)
+    `ConstantExpr::SizeOf` in Charon, which is itself used in metadata field `size` in vtable. *)
 let sizeof =
   {
     name = [ "Eurydice" ], "sizeof";
@@ -236,7 +236,7 @@ let sizeof =
   }
 
 (** Get the alignment of the given type, corresponding to `alignof` in C. This corresponds to
-    `NullOp::AlignOf` in Charon, which is itself used in metadata field `align` in vtable. *)
+    `ConstantExpr::AlignOf` in Charon, which is itself used in metadata field `align` in vtable. *)
 let alignof =
   {
     name = [ "Eurydice" ], "alignof";
@@ -479,6 +479,16 @@ let slice_to_ref_array2 =
     arg_names = [ "s" ];
   }
 
+(** Bytewise equality for scalar/array representations validated by AstOfLlbc. *)
+let raw_eq =
+  {
+    name = [ "Eurydice" ], "raw_eq";
+    typ = Krml.Helpers.fold_arrow [ TBuf (TBound 0, true); TBuf (TBound 0, true) ] TBool;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "left"; "right" ];
+  }
+
 let box_new =
   {
     name = [ "Eurydice" ], "box_new";
@@ -547,11 +557,21 @@ let min_u32 =
 
 let min_usize =
   {
-    name = [ "core"; "cmp"; "impls"; "{impl core::cmp::Ord for usize}" ], "min";
+    name = [ "Eurydice" ], "min_usize";
     typ = Krml.Helpers.fold_arrow [ TInt SizeT; TInt SizeT ] (TInt SizeT);
     n_type_args = 0;
     cg_args = [];
     arg_names = [ "x"; "y" ];
+  }
+
+(** Rust's assume intrinsic has undefined behavior for false; the C helper traps in that case. *)
+let assume =
+  {
+    name = [ "Eurydice" ], "assume";
+    typ = Krml.Helpers.fold_arrow [ TBool ] TUnit;
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "condition" ];
   }
 
 (* A non error-checking function that returns a vector whose ptr component is potentially NULL *)
@@ -1161,6 +1181,7 @@ let builtin_funcs =
     range_iterator_step_by;
     range_step_by_iterator_next;
     black_box;
+    raw_eq;
     box_new;
     empty_array;
     replace;
@@ -1168,6 +1189,7 @@ let builtin_funcs =
     shr_pv_u8;
     min_u32;
     min_usize;
+    assume;
     vec_alloc;
     vec_overflows;
     vec_failed;
