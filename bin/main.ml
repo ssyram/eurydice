@@ -316,6 +316,9 @@ Supported options:|}
   let files = Eurydice.Cleanup2.bonus_cleanups#visit_files [] files in
   let files = Krml.Inlining.drop_unused files in
   let files = Eurydice.Cleanup2.drop_unused_monoed_func files in
+  (* Dropping unused mono instances can make their private callees unreachable in turn. *)
+  let files = Krml.Inlining.drop_unused files in
+  let files = Eurydice.Cleanup3.drop_unused_static_header_externals files in
   (* Simplification can expose addresses of globals previously copied through temporaries. *)
   let files =
     List.map (fun (name, decls) -> name, Eurydice.AstOfLlbc.preserve_addressed_globals decls) files

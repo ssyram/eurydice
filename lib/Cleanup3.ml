@@ -12,6 +12,42 @@ module B = Builtin
 open Krml
 open Ast
 
+(** Remove unreferenced function prototypes that would be emitted as static inline without a
+    definition. Keep every referenced symbol and raw-code/macro declarations, whose uses may not
+    appear as AST references. Ordinary external declarations are not changed. *)
+let drop_unused_static_header_externals files =
+  let used =
+    object
+      inherit [_] reduce
+      method private zero = Idents.LidSet.empty
+      method private plus = Idents.LidSet.union
+      method! visit_EQualified _ lid = Idents.LidSet.singleton lid
+    end
+      #visit_files () files
+  in
+  let rec function_type = function
+    | TArrow _ -> true
+    | TPoly (_, typ) -> function_type typ
+    | _ -> false
+  in
+  filter_decls
+    (function
+      | DExternal (_, flags, _, _, lid, typ, _) as decl
+        when function_type typ && Helpers.is_static_header lid && not (Idents.LidSet.mem lid used)
+        ->
+          if
+            List.exists
+              (function
+                | Common.Macro | Common.Prologue _ | Common.Epilogue _ -> true
+                | _ -> false)
+              flags
+          then
+            Some decl
+          else
+            None
+      | decl -> Some decl)
+    files
+
 let decay_cg_externals =
   object (self)
     inherit [_] Krml.Ast.map as super
