@@ -539,6 +539,9 @@ let expression_of_integer_value integer : K.expr =
 (* name::<A, B, C, N> -> (name, [N], [A, B, C]) *)
 let lid_full_generic = Hashtbl.create 41
 
+(* Public, non-generic normal functions explicitly selected as Charon extraction roots. *)
+let public_function_roots = ref Krml.Idents.LidSet.empty
+
 (* Sized backing types for constants whose Rust type has an unsized tail. *)
 let constant_storage_types = Hashtbl.create 17
 let constant_storage_decls = ref []
@@ -3610,6 +3613,15 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
                    binders, so we won't have translation errors. *)
                 let n_cg = List.length generics.const_generics in
                 let n = List.length generics.types in
+                if
+                  item_meta.started_from && item_meta.attr_info.public && src = C.NormalFun
+                  && n_cg = 0 && n = 0
+                  &&
+                  match Hashtbl.find_opt lid_full_generic name with
+                  | Some (_, [], [], []) -> true
+                  | _ -> false
+                then
+                  public_function_roots := Krml.Idents.LidSet.add name !public_function_roots;
                 Some
                   (K.DFunction
                      ( None,

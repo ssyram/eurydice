@@ -1380,6 +1380,12 @@ let improve_names files =
         Some (name, cgs, ts, fn_ptrs)
   in
   Hashtbl.filter_map_inplace update_value AstOfLlbc.lid_full_generic;
+  Hashtbl.iter
+    (fun from_lid (to_lid, _) ->
+      if Krml.Idents.LidSet.mem from_lid !AstOfLlbc.public_function_roots then
+        AstOfLlbc.public_function_roots :=
+          Krml.Idents.LidSet.add to_lid !AstOfLlbc.public_function_roots)
+    renamed;
   let lid_origins = Hashtbl.create 41 in
   Hashtbl.iter (fun from_lid (to_lid, _) -> Hashtbl.add lid_origins to_lid from_lid) renamed;
   let files =
@@ -2442,7 +2448,7 @@ let drop_unused_monoed_func files =
       match d with
       | DFunction (_, _, _, _, _, lid, _, _) ->
           L.log "Cleanup2" "[Drop] visiting function %a \n" plid lid;
-          if Hashtbl.mem seen lid then
+          if Hashtbl.mem seen lid || Idents.LidSet.mem lid !AstOfLlbc.public_function_roots then
             Some d
           else
             begin try
