@@ -2657,10 +2657,43 @@ let integer_byte_swap (argument : K.expr) =
 let intrinsic_name env (pointer : C.fn_ptr) =
   match pointer.kind with
   | Fun id ->
-      begin match (env.get_nth_function id).body with
+      let declaration = env.get_nth_function id in
+      begin match declaration.body with
       | IntrinsicBody (name, _) -> Some name
+      | OpaqueBody when not declaration.item_meta.is_local ->
+          (* Rust exposes branch hints as opaque wrappers rather than intrinsic bodies. *)
+          begin match pure_lid_of_name env (pure_c_name declaration.item_meta.name) with
+          | [ "core"; "intrinsics" ], (("likely" | "unlikely") as name) -> Some name
+          | _ -> None
+          end
       | _ -> None
       end
+  | _ -> None
+
+(** Saturate unsigned addition using the wrapped result and its carry. Bind both operands once;
+    pointer-sized integers use the target C size_t width rather than an assumed bit count. *)
+let unsigned_saturating_add (left : K.expr) (right : K.expr) =
+  match left.typ with
+  | K.TInt ((UInt8 | UInt16 | UInt32 | UInt64 | SizeT) as width) when left.typ = right.typ ->
+      let left_binder, lhs = Krml.Helpers.mk_binding "saturating_lhs" left.typ in
+      let right_binder, rhs = Krml.Helpers.mk_binding "saturating_rhs" right.typ in
+      let result_binder, result = Krml.Helpers.mk_binding "saturating_sum" left.typ in
+      let sum =
+        K.with_type left.typ (K.ECast (mk_op_app Krml.Constant.Add lhs [ rhs ], left.typ))
+      in
+      let zero = K.with_type left.typ (K.EConstant (width, "0")) in
+      let maximum =
+        match width with
+        | UInt8 -> K.with_type left.typ (K.EConstant (width, "255"))
+        | UInt16 -> K.with_type left.typ (K.EConstant (width, "65535"))
+        | _ -> mk_op_app Krml.Constant.BNot zero []
+      in
+      Some
+        (Krml.Helpers.nest
+           [ left_binder, left; right_binder, right; result_binder, sum ]
+           left.typ
+           (K.with_type left.typ
+              (K.EIfThenElse (mk_op_app Krml.Constant.Lt result [ lhs ], maximum, result))))
   | _ -> None
 
 (** Compute wrapped results and overflow flags for 8/16/32-bit integers using 64-bit arithmetic.
@@ -3174,6 +3207,11 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
         match intrinsic_name env fn_ptr, args with
         | Some "transmute", [ operand ] -> expression_of_transmute env operand dest.ty
         | Some "bswap", [ operand ] -> integer_byte_swap (expression_of_operand env operand)
+        | Some "saturating_add", [ left; right ] ->
+            unsigned_saturating_add (expression_of_operand env left)
+              (expression_of_operand env right)
+        | Some ("likely" | "unlikely"), [ operand ] when dest.ty = C.TScalar C.TBool ->
+            Some (expression_of_operand env operand)
         | ( Some (("add_with_overflow" | "sub_with_overflow" | "mul_with_overflow") as name),
             [ left; right ] ) ->
             let op =
