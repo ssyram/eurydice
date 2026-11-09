@@ -308,6 +308,10 @@ Supported options:|}
   let files = Eurydice.Cleanup2.bonus_cleanups#visit_files [] files in
   let files = Krml.Inlining.drop_unused files in
   let files = Eurydice.Cleanup2.drop_unused_monoed_func files in
+  (* Simplification can expose addresses of globals previously copied through temporaries. *)
+  let files =
+    List.map (fun (name, decls) -> name, Eurydice.AstOfLlbc.preserve_addressed_globals decls) files
+  in
   (* Macros stemming from globals -- FIXME why is this not Krml.AstToCStar.mk_macros_set? *)
   let files, macros = Eurydice.Cleanup2.build_macros files in
 

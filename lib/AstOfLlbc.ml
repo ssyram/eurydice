@@ -539,6 +539,10 @@ let expression_of_integer_value integer : K.expr =
 (* name::<A, B, C, N> -> (name, [N], [A, B, C]) *)
 let lid_full_generic = Hashtbl.create 41
 
+(* Sized backing types for constants whose Rust type has an unsized tail. *)
+let constant_storage_types = Hashtbl.create 17
+let constant_storage_decls = ref []
+
 (* Given the result type, const generics, and type arguments, return the original type such that
    After applying the const generics and type arguments, we get the result type.
 *)
@@ -916,6 +920,79 @@ and expression_of_const_generic env (cg : C.constant_expr) =
   | C.CVar var -> expression_of_cg_var_id env (C.expect_free_var var)
   | value -> expression_of_constant_value env value
 
+(** Translate a typed aggregate constant, retaining its concrete storage length. Slice tails get
+    sized backing fields; the original DST type is restored when the global place is borrowed.
+    Unsupported aggregate kinds are rejected rather than given an invented representation. *)
+and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
+  match constant.kind, constant.ty with
+  | CArray values, (TArray (elem, _, _) | TSlice (elem, _)) ->
+      let values = List.map (expression_of_typed_constant env) values in
+      let array =
+        K.with_type
+          (K.TArray (typ_of_ty env elem, (SizeT, string_of_int (List.length values))))
+          (K.EBufCreateL (Stack, values))
+      in
+      begin match constant.ty with
+      | TArray _ -> K.with_type (typ_of_ty env constant.ty) (mk_expr_arr_struct array)
+      | _ -> array
+      end
+  | CAdt (None, values), TAdt { builtin = Some TTuple; _ } ->
+      begin match List.map (expression_of_typed_constant env) values with
+      | [] -> K.with_type K.TUnit K.EUnit
+      | [ value ] -> value
+      | values -> K.with_type (K.TTuple (List.map (fun e -> e.K.typ) values)) (K.ETuple values)
+      end
+  | CAdt (None, values), TAdt { id; builtin = None; _ } ->
+      let decl = env.get_nth_type id in
+      begin match decl.kind with
+      | Struct fields ->
+          if List.length fields <> List.length values then
+            failwith "constant struct has an inconsistent number of fields";
+          let expressions = List.map (expression_of_typed_constant env) values in
+          let fields =
+            List.mapi
+              (fun i field -> Some (struct_field_name i field), List.nth expressions i)
+              fields
+          in
+          let original = typ_of_ty env constant.ty in
+          let changed =
+            List.exists2
+              (fun (value : C.constant_expr) e -> typ_of_ty env value.ty <> e.K.typ)
+              values expressions
+          in
+          let typ =
+            if not changed then
+              original
+            else
+              let field_types = List.map (fun (name, e) -> name, (e.K.typ, true)) fields in
+              let key = original, field_types in
+              let lid =
+                match Hashtbl.find_opt constant_storage_types key with
+                | Some lid -> lid
+                | None ->
+                    let prefix, name = lid_of_name env decl.item_meta.name in
+                    let suffix = Digest.to_hex (Digest.string (Marshal.to_string key [])) in
+                    let lid = prefix, name ^ "_constant_storage_" ^ suffix in
+                    Hashtbl.add constant_storage_types key lid;
+                    constant_storage_decls :=
+                      K.DType (lid, [ Private ], 0, 0, K.Flat field_types)
+                      :: !constant_storage_decls;
+                    lid
+              in
+              K.TQualified lid
+          in
+          K.with_type typ (K.EFlat fields)
+      | _ -> expression_of_constant_value env constant.kind
+      end
+  | _ -> expression_of_constant_value env constant.kind
+
+(** Aggregate constants need addressable static storage. Scalar and string constants keep the
+    existing inline path so ordinary generated output is unchanged. *)
+and is_aggregate_constant (constant : C.constant_expr) =
+  match constant.kind with
+  | CArray _ | CAdt _ -> true
+  | _ -> false
+
 let maybe_cg_array (env : env) (t : C.ty) (cg : C.constant_expr) =
   match cg.kind with
   | CInteger _ -> K.TArray (typ_of_ty env t, constant_of_integer_value (assert_cg_integer cg))
@@ -1037,8 +1114,19 @@ let rec expression_of_place (env : env) (p : C.place) : K.expr =
       K.(with_type t (EBound i))
   | PlaceGlobal { id; _ }
     when Option.is_none (Charon.GAstUtils.init_fun_id_of_global (env.get_nth_global id)) ->
-      (* Globals without initializers are constants: we inline them *)
-      expression_of_constant_value env (env.get_nth_global id).value.kind
+      let global = env.get_nth_global id in
+      if is_aggregate_constant global.value then
+        let storage = expression_of_typed_constant env global.value in
+        let e = K.with_type storage.typ (K.EQualified (lid_of_name env global.item_meta.name)) in
+        let original = typ_of_ty env p.ty in
+        if original = storage.typ then
+          e
+        else
+          let ptr_t = K.TBuf (original, true) in
+          let ptr = K.ECast (K.with_type (K.TBuf (storage.typ, true)) (K.EAddrOf e), ptr_t) in
+          Krml.Helpers.mk_deref ~const:true original ptr
+      else
+        expression_of_constant_value env global.value.kind
   | PlaceGlobal { id; _ } ->
       let global = env.get_nth_global id in
       K.with_type (typ_of_ty env p.ty) (K.EQualified (lid_of_name env global.item_meta.name))
@@ -3303,14 +3391,16 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
     ->
       (* Globals without initializers are constants *)
       let global = env.get_nth_global id in
-      let body = expression_of_constant_value env global.value.kind in
-      Some
-        (K.DGlobal
-           ( [ Krml.Common.Private; Const ""; Macro ],
-             lid_of_name env global.item_meta.name,
-             0,
-             body.typ,
-             body ))
+      let body = expression_of_typed_constant env global.value in
+      let flags =
+        [ Krml.Common.Private; Const "" ]
+        @
+        if is_aggregate_constant global.value then
+          []
+        else
+          [ Macro ]
+      in
+      Some (K.DGlobal (flags, lid_of_name env global.item_meta.name, 0, body.typ, body))
   | IdGlobal id ->
       let global = env.get_nth_global id in
       let { C.item_meta; ty; def_id; _ } = global in
@@ -3506,7 +3596,36 @@ let disambiguate_closure_names (crate : C.crate) =
     short_names = List.map update crate.short_names;
   }
 
+(** Keep addressed globals as actual static objects. Expanding a struct constant to a compound
+    literal macro inside a function would give a returned reference only automatic storage. *)
+let preserve_addressed_globals decls =
+  let addressed = ref Krml.Idents.LidSet.empty in
+  let rec discover (e : K.expr) =
+    match e.node with
+    | K.EQualified lid -> addressed := Krml.Idents.LidSet.add lid !addressed
+    | K.EField (base, _) | K.EBufRead (base, _) | K.ECast (base, _) -> discover base
+    | _ -> ()
+  in
+  let visitor =
+    object
+      inherit [_] K.iter as super
+
+      method! visit_EAddrOf env e =
+        discover e;
+        super#visit_EAddrOf env e
+    end
+  in
+  List.iter (visitor#visit_decl ()) decls;
+  List.map
+    (function
+      | K.DGlobal (flags, lid, n, typ, body) when Krml.Idents.LidSet.mem lid !addressed ->
+          K.DGlobal (List.filter (( <> ) Krml.Common.Macro) flags, lid, n, typ, body)
+      | d -> d)
+    decls
+
 let file_of_crate (crate : Charon.LlbcAst.crate) : Krml.Ast.file =
+  Hashtbl.clear constant_storage_types;
+  constant_storage_decls := [];
   let crate = disambiguate_closure_names crate in
   let {
     C.name;
@@ -3575,4 +3694,4 @@ let file_of_crate (crate : Charon.LlbcAst.crate) : Krml.Ast.file =
     }
   in
   let trans_decls = decls_of_declarations env declarations in
-  name, trans_decls
+  name, preserve_addressed_globals (List.rev !constant_storage_decls @ trans_decls)
