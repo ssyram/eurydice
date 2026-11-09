@@ -3596,6 +3596,64 @@ let disambiguate_closure_names (crate : C.crate) =
     short_names = List.map update crate.short_names;
   }
 
+(** Give synthetic constructors a distinct value name when they share a Rust path with a type.
+    Charon references functions by ID, so updating their names and printer tables preserves calls.
+    Avoid existing names instead of relying on a fixed suffix being globally unused. *)
+let disambiguate_constructor_names (crate : C.crate) =
+  let types = Hashtbl.create 17 and occupied = Hashtbl.create 17 in
+  C.TypeDeclId.Map.iter
+    (fun _ (decl : C.type_decl) ->
+      Hashtbl.replace types decl.item_meta.name ();
+      Hashtbl.replace occupied decl.item_meta.name ())
+    crate.type_decls;
+  C.FunDeclId.Map.iter
+    (fun _ (decl : C.fun_decl) -> Hashtbl.replace occupied decl.item_meta.name ())
+    crate.fun_decls;
+  C.GlobalDeclId.Map.iter
+    (fun _ (decl : C.global_decl) -> Hashtbl.replace occupied decl.item_meta.name ())
+    crate.global_decls;
+  let renamed = Hashtbl.create 17 in
+  let fun_decls =
+    C.FunDeclId.Map.mapi
+      (fun id (decl : C.fun_decl) ->
+        match decl.src with
+        | AdtConstructorFun when Hashtbl.mem types decl.item_meta.name ->
+            let rec fresh n =
+              let suffix =
+                if n = 0 then
+                  "_constructor"
+                else
+                  "_constructor_" ^ string_of_int n
+              in
+              let rec rename = function
+                | C.PeIdent (name, d) :: rest -> C.PeIdent (name ^ suffix, d) :: rest
+                | C.PeInstantiated args :: rest -> C.PeInstantiated args :: rename rest
+                | _ -> failwith "Unexpected synthetic constructor name"
+              in
+              let name = List.rev (rename (List.rev decl.item_meta.name)) in
+              if Hashtbl.mem occupied name then
+                fresh (n + 1)
+              else
+                name
+            in
+            let name = fresh 0 in
+            Hashtbl.add occupied name ();
+            Hashtbl.add renamed id name;
+            { decl with item_meta = { decl.item_meta with name } }
+        | _ -> decl)
+      crate.fun_decls
+  in
+  let update = function
+    | C.IdFun id, name -> C.IdFun id, Option.value ~default:name (Hashtbl.find_opt renamed id)
+    | entry -> entry
+  in
+  {
+    crate with
+    fun_decls;
+    item_names = List.map update crate.item_names;
+    short_names = List.map update crate.short_names;
+  }
+
 (** Keep addressed globals as actual static objects. Expanding a struct constant to a compound
     literal macro inside a function would give a returned reference only automatic storage. *)
 let preserve_addressed_globals decls =
@@ -3626,6 +3684,7 @@ let preserve_addressed_globals decls =
 let file_of_crate (crate : Charon.LlbcAst.crate) : Krml.Ast.file =
   Hashtbl.clear constant_storage_types;
   constant_storage_decls := [];
+  let crate = disambiguate_constructor_names crate in
   let crate = disambiguate_closure_names crate in
   let {
     C.name;
