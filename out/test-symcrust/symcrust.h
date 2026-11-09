@@ -25,12 +25,6 @@ typedef struct Eurydice_arr_82_s { uint16_t data[256U]; } Eurydice_arr_82;
 
 extern uint32_t core_cmp_impls__impl_core__cmp__Ord_for_u32__min(uint32_t x0, uint32_t x1);
 
-static inline uint32_t
-core_convert_num__impl_core__convert__From_u16__for_u32__from(uint16_t x0);
-
-static inline uint64_t
-core_convert_num__impl_core__convert__From_u32__for_u64__from(uint32_t x0);
-
 #define core_option_Option_None 0
 #define core_option_Option_Some 1
 
