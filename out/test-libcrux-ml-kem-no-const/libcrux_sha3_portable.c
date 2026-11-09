@@ -1685,10 +1685,13 @@ libcrux_sha3_simd_portable_store_block_c6(
     bytes =
       core_num__u64__to_le_bytes(*libcrux_sha3_traits_get_ij_71(s, i0 / (size_t)5U, i0 % (size_t)5U));
     size_t out_pos = start + (size_t)8U * i0;
-    Eurydice_slice_copy(Eurydice_slice_subslice_mut_c8(out,
-        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })),
-      Eurydice_array_to_slice_mut_6e(&bytes),
-      uint8_t);
+    memcpy(Eurydice_slice_subslice_mut_c8(out,
+        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })).ptr
+      + (size_t)0U,
+      Eurydice_array_to_slice_mut_6e(&bytes).ptr + (size_t)0U,
+      Eurydice_slice_subslice_mut_c8(out,
+        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })).meta
+      * sizeof (uint8_t));
   }
   size_t remaining = len % (size_t)8U;
   if (!(remaining > (size_t)0U))
@@ -1705,7 +1708,9 @@ libcrux_sha3_simd_portable_store_block_c6(
   uu____0 =
     Eurydice_slice_subslice_mut_c8(out,
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + remaining }));
-  Eurydice_slice_copy(uu____0, Eurydice_array_to_subslice_to_mut_21(&bytes, remaining), uint8_t);
+  memcpy(uu____0.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_to_mut_21(&bytes, remaining).ptr + (size_t)0U,
+    uu____0.meta * sizeof (uint8_t));
 }
 
 /**
@@ -1729,10 +1734,13 @@ libcrux_sha3_simd_portable_store_block_53(
     bytes =
       core_num__u64__to_le_bytes(*libcrux_sha3_traits_get_ij_71(s, i0 / (size_t)5U, i0 % (size_t)5U));
     size_t out_pos = start + (size_t)8U * i0;
-    Eurydice_slice_copy(Eurydice_slice_subslice_mut_c8(out,
-        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })),
-      Eurydice_array_to_slice_mut_6e(&bytes),
-      uint8_t);
+    memcpy(Eurydice_slice_subslice_mut_c8(out,
+        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })).ptr
+      + (size_t)0U,
+      Eurydice_array_to_slice_mut_6e(&bytes).ptr + (size_t)0U,
+      Eurydice_slice_subslice_mut_c8(out,
+        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })).meta
+      * sizeof (uint8_t));
   }
   size_t remaining = len % (size_t)8U;
   if (!(remaining > (size_t)0U))
@@ -1749,7 +1757,9 @@ libcrux_sha3_simd_portable_store_block_53(
   uu____0 =
     Eurydice_slice_subslice_mut_c8(out,
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + remaining }));
-  Eurydice_slice_copy(uu____0, Eurydice_array_to_subslice_to_mut_21(&bytes, remaining), uint8_t);
+  memcpy(uu____0.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_to_mut_21(&bytes, remaining).ptr + (size_t)0U,
+    uu____0.meta * sizeof (uint8_t));
 }
 
 /**
@@ -1773,10 +1783,13 @@ libcrux_sha3_simd_portable_store_block_9e(
     bytes =
       core_num__u64__to_le_bytes(*libcrux_sha3_traits_get_ij_71(s, i0 / (size_t)5U, i0 % (size_t)5U));
     size_t out_pos = start + (size_t)8U * i0;
-    Eurydice_slice_copy(Eurydice_slice_subslice_mut_c8(out,
-        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })),
-      Eurydice_array_to_slice_mut_6e(&bytes),
-      uint8_t);
+    memcpy(Eurydice_slice_subslice_mut_c8(out,
+        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })).ptr
+      + (size_t)0U,
+      Eurydice_array_to_slice_mut_6e(&bytes).ptr + (size_t)0U,
+      Eurydice_slice_subslice_mut_c8(out,
+        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })).meta
+      * sizeof (uint8_t));
   }
   size_t remaining = len % (size_t)8U;
   if (!(remaining > (size_t)0U))
@@ -1793,7 +1806,9 @@ libcrux_sha3_simd_portable_store_block_9e(
   uu____0 =
     Eurydice_slice_subslice_mut_c8(out,
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + remaining }));
-  Eurydice_slice_copy(uu____0, Eurydice_array_to_subslice_to_mut_21(&bytes, remaining), uint8_t);
+  memcpy(uu____0.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_to_mut_21(&bytes, remaining).ptr + (size_t)0U,
+    uu____0.meta * sizeof (uint8_t));
 }
 
 /**
@@ -1817,10 +1832,13 @@ libcrux_sha3_simd_portable_store_block_60(
     bytes =
       core_num__u64__to_le_bytes(*libcrux_sha3_traits_get_ij_71(s, i0 / (size_t)5U, i0 % (size_t)5U));
     size_t out_pos = start + (size_t)8U * i0;
-    Eurydice_slice_copy(Eurydice_slice_subslice_mut_c8(out,
-        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })),
-      Eurydice_array_to_slice_mut_6e(&bytes),
-      uint8_t);
+    memcpy(Eurydice_slice_subslice_mut_c8(out,
+        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })).ptr
+      + (size_t)0U,
+      Eurydice_array_to_slice_mut_6e(&bytes).ptr + (size_t)0U,
+      Eurydice_slice_subslice_mut_c8(out,
+        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })).meta
+      * sizeof (uint8_t));
   }
   size_t remaining = len % (size_t)8U;
   if (!(remaining > (size_t)0U))
@@ -1837,7 +1855,9 @@ libcrux_sha3_simd_portable_store_block_60(
   uu____0 =
     Eurydice_slice_subslice_mut_c8(out,
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + remaining }));
-  Eurydice_slice_copy(uu____0, Eurydice_array_to_subslice_to_mut_21(&bytes, remaining), uint8_t);
+  memcpy(uu____0.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_to_mut_21(&bytes, remaining).ptr + (size_t)0U,
+    uu____0.meta * sizeof (uint8_t));
 }
 
 /**
@@ -1861,10 +1881,13 @@ libcrux_sha3_simd_portable_store_block_b2(
     bytes =
       core_num__u64__to_le_bytes(*libcrux_sha3_traits_get_ij_71(s, i0 / (size_t)5U, i0 % (size_t)5U));
     size_t out_pos = start + (size_t)8U * i0;
-    Eurydice_slice_copy(Eurydice_slice_subslice_mut_c8(out,
-        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })),
-      Eurydice_array_to_slice_mut_6e(&bytes),
-      uint8_t);
+    memcpy(Eurydice_slice_subslice_mut_c8(out,
+        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })).ptr
+      + (size_t)0U,
+      Eurydice_array_to_slice_mut_6e(&bytes).ptr + (size_t)0U,
+      Eurydice_slice_subslice_mut_c8(out,
+        (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + (size_t)8U })).meta
+      * sizeof (uint8_t));
   }
   size_t remaining = len % (size_t)8U;
   if (!(remaining > (size_t)0U))
@@ -1881,7 +1904,9 @@ libcrux_sha3_simd_portable_store_block_b2(
   uu____0 =
     Eurydice_slice_subslice_mut_c8(out,
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = out_pos, .end = out_pos + remaining }));
-  Eurydice_slice_copy(uu____0, Eurydice_array_to_subslice_to_mut_21(&bytes, remaining), uint8_t);
+  memcpy(uu____0.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_to_mut_21(&bytes, remaining).ptr + (size_t)0U,
+    uu____0.meta * sizeof (uint8_t));
 }
 
 /**
@@ -2133,8 +2158,8 @@ libcrux_sha3_simd_portable_load_block_60(
       (size_t)8U * sizeof (uint8_t));
     Eurydice_array_u8x8
     uu____1 =
-      core_result_unwrap_37_e0((
-          KRML_CLITERAL(core_result_Result_8e){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+      core_result_unwrap_37_37((
+          KRML_CLITERAL(core_result_Result_1f){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
         ));
     state_flat.data[i] = core_num__u64__from_le_bytes(uu____1);
   }
@@ -2195,8 +2220,8 @@ libcrux_sha3_simd_portable_load_block_c6(
       (size_t)8U * sizeof (uint8_t));
     Eurydice_array_u8x8
     uu____1 =
-      core_result_unwrap_37_e0((
-          KRML_CLITERAL(core_result_Result_8e){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+      core_result_unwrap_37_37((
+          KRML_CLITERAL(core_result_Result_1f){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
         ));
     state_flat.data[i] = core_num__u64__from_le_bytes(uu____1);
   }
@@ -2257,8 +2282,8 @@ libcrux_sha3_simd_portable_load_block_53(
       (size_t)8U * sizeof (uint8_t));
     Eurydice_array_u8x8
     uu____1 =
-      core_result_unwrap_37_e0((
-          KRML_CLITERAL(core_result_Result_8e){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+      core_result_unwrap_37_37((
+          KRML_CLITERAL(core_result_Result_1f){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
         ));
     state_flat.data[i] = core_num__u64__from_le_bytes(uu____1);
   }
@@ -2319,8 +2344,8 @@ libcrux_sha3_simd_portable_load_block_b2(
       (size_t)8U * sizeof (uint8_t));
     Eurydice_array_u8x8
     uu____1 =
-      core_result_unwrap_37_e0((
-          KRML_CLITERAL(core_result_Result_8e){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+      core_result_unwrap_37_37((
+          KRML_CLITERAL(core_result_Result_1f){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
         ));
     state_flat.data[i] = core_num__u64__from_le_bytes(uu____1);
   }
@@ -2381,8 +2406,8 @@ libcrux_sha3_simd_portable_load_block_9e(
       (size_t)8U * sizeof (uint8_t));
     Eurydice_array_u8x8
     uu____1 =
-      core_result_unwrap_37_e0((
-          KRML_CLITERAL(core_result_Result_8e){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+      core_result_unwrap_37_37((
+          KRML_CLITERAL(core_result_Result_1f){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
         ));
     state_flat.data[i] = core_num__u64__from_le_bytes(uu____1);
   }
@@ -2405,11 +2430,15 @@ libcrux_sha3_simd_portable_load_last_37(
 )
 {
   Eurydice_arr_c5 buffer = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d43(&buffer,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })),
+  memcpy(Eurydice_array_to_subslice_mut_d43(&buffer,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })).ptr
+    + (size_t)0U,
     Eurydice_slice_subslice_mut_c8(blocks,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = start, .end = start + len })),
-    uint8_t);
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = start, .end = start + len })).ptr
+    + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d43(&buffer,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })).meta
+    * sizeof (uint8_t));
   buffer.data[len] = 31U;
   size_t uu____0 = (size_t)168U - (size_t)1U;
   buffer.data[uu____0] = (uint32_t)buffer.data[uu____0] | 128U;
@@ -2433,11 +2462,15 @@ libcrux_sha3_simd_portable_load_last_dc0(
 )
 {
   Eurydice_arr_ab buffer = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d42(&buffer,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })),
+  memcpy(Eurydice_array_to_subslice_mut_d42(&buffer,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })).ptr
+    + (size_t)0U,
     Eurydice_slice_subslice_mut_c8(blocks,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = start, .end = start + len })),
-    uint8_t);
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = start, .end = start + len })).ptr
+    + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d42(&buffer,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })).meta
+    * sizeof (uint8_t));
   buffer.data[len] = 6U;
   size_t uu____0 = (size_t)72U - (size_t)1U;
   buffer.data[uu____0] = (uint32_t)buffer.data[uu____0] | 128U;
@@ -2461,11 +2494,15 @@ libcrux_sha3_simd_portable_load_last_dc(
 )
 {
   Eurydice_arr_c4 buffer = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d41(&buffer,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })),
+  memcpy(Eurydice_array_to_subslice_mut_d41(&buffer,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })).ptr
+    + (size_t)0U,
     Eurydice_slice_subslice_mut_c8(blocks,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = start, .end = start + len })),
-    uint8_t);
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = start, .end = start + len })).ptr
+    + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d41(&buffer,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })).meta
+    * sizeof (uint8_t));
   buffer.data[len] = 6U;
   size_t uu____0 = (size_t)104U - (size_t)1U;
   buffer.data[uu____0] = (uint32_t)buffer.data[uu____0] | 128U;
@@ -2489,11 +2526,15 @@ libcrux_sha3_simd_portable_load_last_220(
 )
 {
   Eurydice_arr_ff buffer = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d40(&buffer,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })),
+  memcpy(Eurydice_array_to_subslice_mut_d40(&buffer,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })).ptr
+    + (size_t)0U,
     Eurydice_slice_subslice_mut_c8(blocks,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = start, .end = start + len })),
-    uint8_t);
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = start, .end = start + len })).ptr
+    + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d40(&buffer,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })).meta
+    * sizeof (uint8_t));
   buffer.data[len] = 31U;
   size_t uu____0 = (size_t)136U - (size_t)1U;
   buffer.data[uu____0] = (uint32_t)buffer.data[uu____0] | 128U;
@@ -2517,11 +2558,15 @@ libcrux_sha3_simd_portable_load_last_22(
 )
 {
   Eurydice_arr_ff buffer = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d40(&buffer,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })),
+  memcpy(Eurydice_array_to_subslice_mut_d40(&buffer,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })).ptr
+    + (size_t)0U,
     Eurydice_slice_subslice_mut_c8(blocks,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = start, .end = start + len })),
-    uint8_t);
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = start, .end = start + len })).ptr
+    + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d40(&buffer,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })).meta
+    * sizeof (uint8_t));
   buffer.data[len] = 6U;
   size_t uu____0 = (size_t)136U - (size_t)1U;
   buffer.data[uu____0] = (uint32_t)buffer.data[uu____0] | 128U;
@@ -2545,11 +2590,15 @@ libcrux_sha3_simd_portable_load_last_3a(
 )
 {
   Eurydice_arr_f4 buffer = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d4(&buffer,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })),
+  memcpy(Eurydice_array_to_subslice_mut_d4(&buffer,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })).ptr
+    + (size_t)0U,
     Eurydice_slice_subslice_mut_c8(blocks,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = start, .end = start + len })),
-    uint8_t);
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = start, .end = start + len })).ptr
+    + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d4(&buffer,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = len })).meta
+    * sizeof (uint8_t));
   buffer.data[len] = 6U;
   size_t uu____0 = (size_t)144U - (size_t)1U;
   buffer.data[uu____0] = (uint32_t)buffer.data[uu____0] | 128U;
@@ -3643,14 +3692,6 @@ void
 libcrux_sha3_shake256_ema(Eurydice_mut_borrow_slice_u8 out, Eurydice_mut_borrow_slice_u8 data)
 {
   libcrux_sha3_portable_shake256(out, data);
-}
-
-/**
-This function found in impl {impl core::clone::Clone for libcrux_sha3::portable::KeccakState}
-*/
-inline Eurydice_arr_7c libcrux_sha3_portable_clone_5a(Eurydice_arr_7c *self)
-{
-  return *self;
 }
 
 /**

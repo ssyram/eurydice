@@ -19,9 +19,6 @@ extern "C" {
 #include "libcrux_core.h"
 #include "../libcrux_mlkem512_portable.h"
 
-typedef libcrux_ml_kem_ind_cca_unpacked_MlKemPublicKeyUnpacked_3b
-libcrux_ml_kem_mlkem512_portable_unpacked_MlKem512PublicKeyUnpacked;
-
 /**
  Create a new, empty unpacked key.
 */

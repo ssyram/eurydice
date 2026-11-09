@@ -41,17 +41,14 @@ void nested_arrays_main(void)
   memcpy(keys.data, repeat_expression0, (size_t)3U * sizeof (Eurydice_arr_40));
   for (size_t i0 = (size_t)0U; i0 < (size_t)3U; i0++)
   {
-    size_t i1 = i0;
-    for (size_t i2 = (size_t)0U; i2 < (size_t)3U; i2++)
+    for (size_t i1 = (size_t)0U; i1 < (size_t)3U; i1++)
     {
-      size_t j = i2;
       for (size_t i = (size_t)0U; i < (size_t)8U; i++)
       {
-        size_t k = i;
-        uint32_t actual = keys.data[i1].data[j].data[k];
-        uint32_t expected = (uint32_t)k;
+        uint32_t actual = keys.data[i0].data[i1].data[i];
+        uint32_t expected = (uint32_t)i;
         const_uint32_t__x2 uu____0 = { .fst = &actual, .snd = &expected };
-        EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+        EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
       }
     }
   }

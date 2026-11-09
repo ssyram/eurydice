@@ -14,22 +14,14 @@ typedef struct const_int32_t__x2_s
 }
 const_int32_t__x2;
 
-/**
-A monomorphic instance of fn_cast.id_ref
-with types int32_t
-
-*/
-const int32_t *fn_cast_id_ref_a8(const int32_t *x)
+const int32_t *fn_cast_id_ref__i32_(const int32_t *x)
 {
   return x;
 }
 
-/**
-A monomorphic instance of fn_cast.applies
-with types int32_t, int32_t
-
-*/
-const int32_t *fn_cast_applies_99(const int32_t *(*f)(const int32_t *x0), const int32_t *arg)
+const
+int32_t
+*fn_cast_applies__i32__i32_(const int32_t *(*f)(const int32_t *x0), const int32_t *arg)
 {
   return f(arg);
 }
@@ -43,9 +35,10 @@ void fn_cast_main(void)
   const_int32_t__x2
   uu____0 =
     {
-      .fst = fn_cast_applies_99((const int32_t *(*)(const int32_t *x0))fn_cast_id_ref_a8, &lvalue0),
+      .fst = fn_cast_applies__i32__i32_((const int32_t *(*)(const int32_t *x0))fn_cast_id_ref__i32_,
+        &lvalue0),
       .snd = &lvalue
     };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 

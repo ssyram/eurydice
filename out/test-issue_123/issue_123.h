@@ -15,42 +15,6 @@
 extern "C" {
 #endif
 
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
-
-#define issue_123_Gamma2_V95_232 95232
-#define issue_123_Gamma2_V261_888 261888
-
-typedef uint32_t issue_123_Gamma2;
-
-#define issue_123_E1_C1 4294967295
-#define issue_123_E1_C2 -4294967295
-#define issue_123_E1_C3 268435455
-
-typedef int64_t issue_123_E1;
-
-#define issue_123_E2_C1 255
-#define issue_123_E2_C2 -1
-
-typedef int16_t issue_123_E2;
-
-/**
-This function found in impl {impl core::cmp::PartialEq<issue_123::E2> for issue_123::E2}
-*/
-bool issue_123_eq_76(const issue_123_E2 *self, const issue_123_E2 *other);
-
-#define issue_123_E3_C1 255
-
-typedef uint8_t issue_123_E3;
-
-#define issue_123_E4_C1 127
-#define issue_123_E4_C2 -126
-
-typedef int8_t issue_123_E4;
-
 #define issue_123_E_One 1
 #define issue_123_E_Five 5
 

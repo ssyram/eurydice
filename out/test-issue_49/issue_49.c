@@ -7,6 +7,8 @@
 
 #include "issue_49.h"
 
+#include "internal/Eurydice.h"
+
 typedef struct const_size_t__x2_s
 {
   const size_t *fst;
@@ -16,7 +18,7 @@ const_size_t__x2;
 
 size_t issue_49_f(size_t a, size_t b)
 {
-  return core_cmp_impls__impl_core__cmp__Ord_for_usize__min(a, b);
+  return Eurydice_min_usize(a, b);
 }
 
 void issue_49_main(void)
@@ -24,6 +26,6 @@ void issue_49_main(void)
   size_t expected = (size_t)0U;
   size_t actual = issue_49_f((size_t)0U, (size_t)0U);
   const_size_t__x2 uu____0 = { .fst = &expected, .snd = &actual };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 

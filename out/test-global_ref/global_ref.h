@@ -18,12 +18,6 @@ extern "C" {
 extern bool
 core_cmp_impls__impl_core__cmp__PartialEq_____for_____eq(void *const *x0, void *const *x1);
 
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
-
 extern void *const *const *global_ref_C_VAL_local_2;
 
 #define GLOBAL_REF_C_VAL (&global_ref_C_VAL_local_2)

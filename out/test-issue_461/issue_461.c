@@ -99,13 +99,13 @@ void issue_461_main(void)
   /* original Rust expression is not an lvalue in C */
   int8_t lvalue1 = 127;
   const_int8_t__x2 uu____0 = { .fst = &lvalue0, .snd = &lvalue1 };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
   /* original Rust expression is not an lvalue in C */
   int16_t lvalue2 = issue_461_max16();
   /* original Rust expression is not an lvalue in C */
   int16_t lvalue3 = 32767;
   const_int16_t__x2 uu____1 = { .fst = &lvalue2, .snd = &lvalue3 };
-  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "panic!");
+  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "assertion failed");
   EURYDICE_ASSERT(!!(CORE_NUM__I8__MIN == -128), "assert failure");
   EURYDICE_ASSERT(!!(CORE_NUM__I16__MIN == -32768), "assert failure");
   EURYDICE_ASSERT(!!issue_461_equal8(127), "assert failure");
@@ -121,24 +121,24 @@ void issue_461_main(void)
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue5 = 255U;
   const_uint32_t__x2 uu____2 = { .fst = &lvalue4, .snd = &lvalue5 };
-  EURYDICE_ASSERT(*uu____2.fst == *uu____2.snd, "panic!");
+  EURYDICE_ASSERT(*uu____2.fst == *uu____2.snd, "assertion failed");
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue6 = issue_461_wide16();
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue7 = 65535U;
   const_uint32_t__x2 uu____3 = { .fst = &lvalue6, .snd = &lvalue7 };
-  EURYDICE_ASSERT(*uu____3.fst == *uu____3.snd, "panic!");
+  EURYDICE_ASSERT(*uu____3.fst == *uu____3.snd, "assertion failed");
   /* original Rust expression is not an lvalue in C */
   uint8_t lvalue8 = issue_461_half8();
   /* original Rust expression is not an lvalue in C */
   uint8_t lvalue9 = 127U;
   const_uint8_t__x2 uu____4 = { .fst = &lvalue8, .snd = &lvalue9 };
-  EURYDICE_ASSERT(*uu____4.fst == *uu____4.snd, "panic!");
+  EURYDICE_ASSERT(*uu____4.fst == *uu____4.snd, "assertion failed");
   /* original Rust expression is not an lvalue in C */
   uint16_t lvalue10 = issue_461_half16();
   /* original Rust expression is not an lvalue in C */
   uint16_t lvalue = 32767U;
   const_uint16_t__x2 uu____5 = { .fst = &lvalue10, .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____5.fst == *uu____5.snd, "panic!");
+  EURYDICE_ASSERT(*uu____5.fst == *uu____5.snd, "assertion failed");
 }
 

@@ -14,6 +14,18 @@ typedef struct const_bool__x2_s
 }
 const_bool__x2;
 
+/**
+This function found in impl {impl core::array::equality::SpecArrayEq<[u32; 2 : usize], 4 : usize> for [u32; 2 : usize]}
+*/
+bool
+core_array_equality_spec_eq___u32__2___usize____u32__2___usize___4___usize__e7(
+  const Eurydice_arr_ac *a,
+  const Eurydice_arr_ac *b
+)
+{
+  return Eurydice_raw_eq(a, b, Eurydice_arr_ac, bool);
+}
+
 bool array2d_f(Eurydice_arr_ac x)
 {
   x.data[0U] = (KRML_CLITERAL(Eurydice_arr_a0){ .data = { 1U, 2U } });
@@ -45,6 +57,6 @@ void array2d_main(void)
   bool actual = array2d_f(y);
   bool expected = true;
   const_bool__x2 uu____0 = { .fst = &actual, .snd = &expected };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 

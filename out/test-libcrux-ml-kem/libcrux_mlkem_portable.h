@@ -626,39 +626,13 @@ libcrux_ml_kem_vector_portable_vector_type_to_bytes(
   Eurydice_mut_borrow_slice_u8 bytes
 );
 
-/**
-This function found in impl {impl libcrux_ml_kem::vector::traits::Operations for libcrux_ml_kem::vector::portable::vector_type::PortableVector}
-*/
-void
-libcrux_ml_kem_vector_portable_to_bytes_44(
-  Eurydice_arr_d6 x,
-  Eurydice_mut_borrow_slice_u8 bytes
-);
-
 Eurydice_arr_d6
 libcrux_ml_kem_vector_portable_vector_type_from_bytes(Eurydice_borrow_slice_u8 array);
 
 /**
 This function found in impl {impl libcrux_ml_kem::vector::traits::Operations for libcrux_ml_kem::vector::portable::vector_type::PortableVector}
 */
-Eurydice_arr_d6 libcrux_ml_kem_vector_portable_from_bytes_44(Eurydice_borrow_slice_u8 array);
-
-/**
-This function found in impl {impl libcrux_ml_kem::vector::traits::Operations for libcrux_ml_kem::vector::portable::vector_type::PortableVector}
-*/
 Eurydice_arr_d6 libcrux_ml_kem_vector_portable_ZERO_44(void);
-
-/**
-This function found in impl {impl core::clone::Clone for libcrux_ml_kem::vector::portable::vector_type::PortableVector}
-*/
-Eurydice_arr_d6
-libcrux_ml_kem_vector_portable_vector_type_clone_f5(const Eurydice_arr_d6 *self);
-
-typedef int16_t libcrux_ml_kem_vector_portable_arithmetic_MontgomeryFieldElement;
-
-typedef int16_t libcrux_ml_kem_vector_portable_arithmetic_FieldElementTimesMontgomeryR;
-
-typedef int16_t libcrux_ml_kem_vector_portable_vector_type_FieldElement;
 
 #if defined(__cplusplus)
 }

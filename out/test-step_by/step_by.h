@@ -15,120 +15,24 @@
 extern "C" {
 #endif
 
-/**
-A monomorphic instance of n-tuple
-with types int32_t, bool
+#define core_option_Option_None 0
+#define core_option_Option_Some 1
 
-*/
-typedef struct tuple_90_s
+typedef uint8_t core_option_Option__i32__tags;
+
+typedef struct core_option_Option__i32__s
 {
-  int32_t fst;
-  bool snd;
-}
-tuple_90;
-
-extern int32_t core_clone_impls__impl_core__clone__Clone_for_i32__clone(const int32_t *x0);
-
-#define core_cmp_Ordering_Less -1
-#define core_cmp_Ordering_Equal 0
-#define core_cmp_Ordering_Greater 1
-
-typedef int8_t core_cmp_Ordering;
-
-#define core_option_None 0
-#define core_option_Some 1
-
-typedef uint8_t core_option_Option_77_tags;
-
-/**
-A monomorphic instance of core.option.Option
-with types core_cmp_Ordering
-
-*/
-typedef struct core_option_Option_77_s
-{
-  core_option_Option_77_tags tag;
-  core_cmp_Ordering f0;
-}
-core_option_Option_77;
-
-/**
-A monomorphic instance of core.option.Option
-with types int32_t
-
-*/
-typedef struct core_option_Option_9e_s
-{
-  core_option_Option_77_tags tag;
+  core_option_Option__i32__tags tag;
   int32_t f0;
 }
-core_option_Option_9e;
+core_option_Option__i32_;
 
-/**
-A monomorphic instance of core.option.Option
-with types size_t
-
-*/
-typedef struct core_option_Option_87_s
+typedef struct core_ops_range_Range__i32__s
 {
-  core_option_Option_77_tags tag;
-  size_t f0;
+  int32_t start;
+  int32_t end;
 }
-core_option_Option_87;
-
-/**
-A monomorphic instance of n-tuple
-with types size_t, core_option_Option_87
-
-*/
-typedef struct tuple_21_s
-{
-  size_t fst;
-  core_option_Option_87 snd;
-}
-tuple_21;
-
-extern bool
-core_cmp_impls__impl_core__cmp__PartialEq_i32__for_i32__eq(
-  const int32_t *x0,
-  const int32_t *x1
-);
-
-extern core_option_Option_77
-core_cmp_impls__impl_core__cmp__PartialOrd_i32__for_i32__partial_cmp(
-  const int32_t *x0,
-  const int32_t *x1
-);
-
-extern tuple_90
-core_iter_range__impl_core__iter__range__Step_for_i32__backward_overflowing(
-  int32_t x0,
-  size_t x1
-);
-
-extern core_option_Option_9e
-core_iter_range__impl_core__iter__range__Step_for_i32__backward_checked(int32_t x0, size_t x1);
-
-extern tuple_90
-core_iter_range__impl_core__iter__range__Step_for_i32__forward_overflowing(
-  int32_t x0,
-  size_t x1
-);
-
-extern core_option_Option_9e
-core_iter_range__impl_core__iter__range__Step_for_i32__forward_checked(int32_t x0, size_t x1);
-
-extern tuple_21
-core_iter_range__impl_core__iter__range__Step_for_i32__steps_between(
-  const int32_t *x0,
-  const int32_t *x1
-);
-
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
+core_ops_range_Range__i32_;
 
 void step_by_bar(void);
 

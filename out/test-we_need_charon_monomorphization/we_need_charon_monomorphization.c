@@ -21,12 +21,7 @@ static Eurydice_dst_ref_shared_83 array_to_slice_shared_ab(const Eurydice_arr_bf
   return lit;
 }
 
-/**
-A monomorphic instance of we_need_charon_monomorphization.use_ref
-with types Eurydice_derefed_slice int32_t
-
-*/
-void we_need_charon_monomorphization_use_ref_ee(const int32_t (*_t)[])
+void we_need_charon_monomorphization_use_ref___i32__(Eurydice_dst_ref_shared_83 _t)
 {
 
 }

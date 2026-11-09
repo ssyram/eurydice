@@ -16,18 +16,6 @@ extern "C" {
 #endif
 
 /**
-A monomorphic instance of n-tuple
-with types size_t, bool
-
-*/
-typedef struct tuple_c9_s
-{
-  size_t fst;
-  bool snd;
-}
-tuple_c9;
-
-/**
 A monomorphic instance of Eurydice.arr
 with types uint8_t
 with const generics
@@ -43,100 +31,24 @@ with const generics
 */
 typedef struct Eurydice_arr_a1_s { Eurydice_arr_5c data[4U]; } Eurydice_arr_a1;
 
-extern uint8_t core_clone_impls__impl_core__clone__Clone_for_u8__clone(const uint8_t *x0);
+#define core_option_Option_None 0
+#define core_option_Option_Some 1
 
-extern uint32_t core_clone_impls__impl_core__clone__Clone_for_u32__clone(const uint32_t *x0);
+typedef uint8_t core_option_Option__usize__tags;
 
-extern size_t core_clone_impls__impl_core__clone__Clone_for_usize__clone(const size_t *x0);
-
-#define core_cmp_Ordering_Less -1
-#define core_cmp_Ordering_Equal 0
-#define core_cmp_Ordering_Greater 1
-
-typedef int8_t core_cmp_Ordering;
-
-#define core_option_None 0
-#define core_option_Some 1
-
-typedef uint8_t core_option_Option_77_tags;
-
-/**
-A monomorphic instance of core.option.Option
-with types core_cmp_Ordering
-
-*/
-typedef struct core_option_Option_77_s
+typedef struct core_option_Option__usize__s
 {
-  core_option_Option_77_tags tag;
-  core_cmp_Ordering f0;
-}
-core_option_Option_77;
-
-/**
-A monomorphic instance of core.option.Option
-with types size_t
-
-*/
-typedef struct core_option_Option_87_s
-{
-  core_option_Option_77_tags tag;
+  core_option_Option__usize__tags tag;
   size_t f0;
 }
-core_option_Option_87;
+core_option_Option__usize_;
 
-/**
-A monomorphic instance of n-tuple
-with types size_t, core_option_Option_87
-
-*/
-typedef struct tuple_21_s
+typedef struct core_ops_range_Range__usize__s
 {
-  size_t fst;
-  core_option_Option_87 snd;
+  size_t start;
+  size_t end;
 }
-tuple_21;
-
-extern bool
-core_cmp_impls__impl_core__cmp__PartialEq_usize__for_usize__eq(
-  const size_t *x0,
-  const size_t *x1
-);
-
-extern core_option_Option_77
-core_cmp_impls__impl_core__cmp__PartialOrd_usize__for_usize__partial_cmp(
-  const size_t *x0,
-  const size_t *x1
-);
-
-extern tuple_c9
-core_iter_range__impl_core__iter__range__Step_for_usize__backward_overflowing(
-  size_t x0,
-  size_t x1
-);
-
-extern core_option_Option_87
-core_iter_range__impl_core__iter__range__Step_for_usize__backward_checked(size_t x0, size_t x1);
-
-extern tuple_c9
-core_iter_range__impl_core__iter__range__Step_for_usize__forward_overflowing(
-  size_t x0,
-  size_t x1
-);
-
-extern core_option_Option_87
-core_iter_range__impl_core__iter__range__Step_for_usize__forward_checked(size_t x0, size_t x1);
-
-extern tuple_21
-core_iter_range__impl_core__iter__range__Step_for_usize__steps_between(
-  const size_t *x0,
-  const size_t *x1
-);
-
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
+core_ops_range_Range__usize_;
 
 typedef struct nested_arrays_Key_s { uint32_t data[8U]; } nested_arrays_Key;
 

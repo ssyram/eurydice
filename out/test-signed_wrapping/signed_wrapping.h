@@ -47,12 +47,6 @@ static inline int64_t core_num__i64__wrapping_mul(int64_t x0, int64_t x1);
 
 static inline int64_t core_num__i64__wrapping_neg(int64_t x0);
 
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
-
 void signed_wrapping_main(void);
 
 #if defined(__cplusplus)

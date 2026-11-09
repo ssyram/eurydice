@@ -16,6 +16,30 @@ extern "C" {
 #endif
 
 /**
+A monomorphic instance of Eurydice.dst_ref_shared
+with types float, size_t
+
+*/
+typedef struct Eurydice_dst_ref_shared_57_s
+{
+  const float *ptr;
+  size_t meta;
+}
+Eurydice_dst_ref_shared_57;
+
+/**
+A monomorphic instance of Eurydice.dst_ref_shared
+with types double, size_t
+
+*/
+typedef struct Eurydice_dst_ref_shared_9f_s
+{
+  const double *ptr;
+  size_t meta;
+}
+Eurydice_dst_ref_shared_9f;
+
+/**
 A monomorphic instance of Eurydice.arr
 with types float
 with const generics
@@ -30,16 +54,6 @@ with const generics
 - $100size_t
 */
 typedef struct Eurydice_arr_9f_s { double data[100U]; } Eurydice_arr_9f;
-
-extern float core_clone_impls__impl_core__clone__Clone_for_f32__clone(const float *x0);
-
-extern double core_clone_impls__impl_core__clone__Clone_for_f64__clone(const double *x0);
-
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
 
 void floating_points_main(void);
 

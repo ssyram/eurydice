@@ -14,20 +14,14 @@ typedef struct const_uint8_t__x2_s
 }
 const_uint8_t__x2;
 
-/**
-A monomorphic instance of issue_104.sth
-with types issue_104_S
-with const generics
-
-*/
-uint8_t issue_104_sth_50(void)
+uint8_t issue_104_sth__issue_104__S_(void)
 {
   return ISSUE_104__IMPL_ISSUE_104__FUN_FOR_ISSUE_104__S__VAL;
 }
 
 uint8_t issue_104_call(void)
 {
-  return issue_104_sth_50();
+  return issue_104_sth__issue_104__S_();
 }
 
 void issue_104_main(void)
@@ -37,6 +31,6 @@ void issue_104_main(void)
   /* original Rust expression is not an lvalue in C */
   uint8_t lvalue = 5U;
   const_uint8_t__x2 uu____0 = { .fst = &lvalue0, .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 

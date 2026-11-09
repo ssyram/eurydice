@@ -16,18 +16,6 @@ extern "C" {
 #endif
 
 /**
-A monomorphic instance of core.ops.range.Range
-with types size_t
-
-*/
-typedef struct core_ops_range_Range_87_s
-{
-  size_t start;
-  size_t end;
-}
-core_ops_range_Range_87;
-
-/**
 A monomorphic instance of Eurydice.arr
 with types uint32_t
 with const generics
@@ -57,30 +45,6 @@ Eurydice_dst_ref_shared_60;
 
 /**
 A monomorphic instance of Eurydice.arr
-with types uint32_t
-with const generics
-- $10size_t
-*/
-typedef struct Eurydice_arr_6c_s { uint32_t data[10U]; } Eurydice_arr_6c;
-
-/**
-A monomorphic instance of Eurydice.arr
-with types uint16_t
-with const generics
-- $1size_t
-*/
-typedef struct Eurydice_arr_96_s { uint16_t data[1U]; } Eurydice_arr_96;
-
-/**
-A monomorphic instance of Eurydice.arr
-with types uint32_t
-with const generics
-- $1size_t
-*/
-typedef struct Eurydice_arr_d5_s { uint32_t data[1U]; } Eurydice_arr_d5;
-
-/**
-A monomorphic instance of Eurydice.arr
 with types size_t
 with const generics
 - $4size_t
@@ -95,21 +59,40 @@ with const generics
 */
 typedef struct Eurydice_arr_89_s { Eurydice_arr_cc data[4U]; } Eurydice_arr_89;
 
-extern uint32_t core_clone_impls__impl_core__clone__Clone_for_u32__clone(const uint32_t *x0);
+/**
+A monomorphic instance of Eurydice.arr
+with types uint32_t
+with const generics
+- $10size_t
+*/
+typedef struct Eurydice_arr_6c_s { uint32_t data[10U]; } Eurydice_arr_6c;
 
-extern uint8_t core_clone_impls__impl_core__clone__Clone_for_u8__clone(const uint8_t *x0);
+/**
+A monomorphic instance of Eurydice.arr
+with types uint32_t
+with const generics
+- $1size_t
+*/
+typedef struct Eurydice_arr_d5_s { uint32_t data[1U]; } Eurydice_arr_d5;
 
-extern bool
-core_cmp_impls__impl_core__cmp__PartialEq_u32__for_u32__eq(
-  const uint32_t *x0,
-  const uint32_t *x1
-);
+/**
+A monomorphic instance of Eurydice.arr
+with types uint16_t
+with const generics
+- $1size_t
+*/
+typedef struct Eurydice_arr_96_s { uint16_t data[1U]; } Eurydice_arr_96;
 
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
+typedef const size_t *array_nested_from_fn_closure_24__4___usize_;
 
-typedef uint8_t core_panicking_AssertKind;
+typedef const uint32_t *array_mk_incr2_closure__10___usize_;
+
+typedef struct core_ops_range_Range__usize__s
+{
+  size_t start;
+  size_t end;
+}
+core_ops_range_Range__usize_;
 
 typedef struct array_Foo_s
 {
@@ -127,153 +110,39 @@ array_Foo array_mk_foo(void);
 array_Foo array_mk_foo2(void);
 
 /**
-A monomorphic instance of array.mk_incr2.closure
-with const generics
-- $10size_t
+This function found in impl {impl core::ops::function::FnMut<(usize,)> for array::mk_incr2::{closure}::<10 : usize><'_0>}
 */
-typedef const uint32_t *array_mk_incr2_closure_e4;
+uint32_t array_mk_incr2_call_mut__10___usize__45(const uint32_t **_, size_t tupled_args);
+
+Eurydice_arr_6c array_mk_incr2__10___usize_(void);
 
 /**
-This function found in impl {impl core::ops::function::FnMut<(usize,), u32> for array::mk_incr2::{closure}<'_0, K>}
+This function found in impl {impl core::ops::function::FnMut<(usize,)> for array::mk_incr::{closure}::<10 : usize>}
 */
-/**
-A monomorphic instance of array.mk_incr2.call_mut_fc
-with const generics
-- K= 10
-*/
-uint32_t array_mk_incr2_call_mut_fc_55(const uint32_t **_, size_t tupled_args);
+uint32_t array_mk_incr_call_mut__10___usize__8f(void **_, size_t tupled_args);
+
+Eurydice_arr_6c array_mk_incr__10___usize_(void);
 
 /**
-This function found in impl {impl core::ops::function::FnOnce<(usize,), u32> for array::mk_incr2::{closure}<'_0, K>}
+This function found in impl {impl core::ops::function::FnMut<(usize,)> for array::nested_from_fn::{closure#24}::<4 : usize><'_0>}
 */
-/**
-A monomorphic instance of array.mk_incr2.call_once_ea
-with const generics
-- K= 10
-*/
-uint32_t array_mk_incr2_call_once_ea_55(const uint32_t *_, size_t _0);
+size_t array_nested_from_fn_call_mut__4___usize__21(const size_t **_, size_t tupled_args);
 
 /**
-A monomorphic instance of array.mk_incr2
-with const generics
-- K= 10
+This function found in impl {impl core::ops::function::FnMut<(usize,)> for array::nested_from_fn::{closure#17}::<4 : usize>}
 */
-Eurydice_arr_6c array_mk_incr2_55(void);
+Eurydice_arr_cc array_nested_from_fn_call_mut__4___usize__c1(void **_, size_t tupled_args);
+
+Eurydice_arr_89 array_nested_from_fn__4___usize_(void);
 
 /**
-This function found in impl {impl core::ops::function::FnMut<(usize,), u32> for array::mk_incr::{closure}<K>}
+This function found in impl {impl core::ops::function::FnMut<(u32,)> for array::plus_one::{closure}::<1 : usize>}
 */
-/**
-A monomorphic instance of array.mk_incr.call_mut_ec
-with const generics
-- K= 10
-*/
-uint32_t array_mk_incr_call_mut_ec_55(void **_, size_t tupled_args);
+uint16_t array_plus_one_call_mut__1___usize__3d(void **_, uint32_t tupled_args);
 
-/**
-This function found in impl {impl core::ops::function::FnOnce<(usize,), u32> for array::mk_incr::{closure}<K>}
-*/
-/**
-A monomorphic instance of array.mk_incr.call_once_4a
-with const generics
-- K= 10
-*/
-uint32_t array_mk_incr_call_once_4a_55(size_t _);
+Eurydice_arr_96 array_plus_one__1___usize_(Eurydice_arr_d5 x);
 
-/**
-A monomorphic instance of array.mk_incr
-with const generics
-- K= 10
-*/
-Eurydice_arr_6c array_mk_incr_55(void);
-
-/**
-A monomorphic instance of array.nested_from_fn.closure.closure
-with const generics
-- $4size_t
-*/
-typedef const size_t *array_nested_from_fn_closure_closure_34;
-
-/**
-This function found in impl {impl core::ops::function::FnMut<(usize,), usize> for array::nested_from_fn::{closure}::{closure}<'_0, K>}
-*/
-/**
-A monomorphic instance of array.nested_from_fn.closure.call_mut_87
-with const generics
-- K= 4
-*/
-size_t array_nested_from_fn_closure_call_mut_87_23(const size_t **_, size_t tupled_args);
-
-/**
-This function found in impl {impl core::ops::function::FnOnce<(usize,), usize> for array::nested_from_fn::{closure}::{closure}<'_0, K>}
-*/
-/**
-A monomorphic instance of array.nested_from_fn.closure.call_once_81
-with const generics
-- K= 4
-*/
-size_t array_nested_from_fn_closure_call_once_81_23(const size_t *_, size_t _0);
-
-/**
-This function found in impl {impl core::ops::function::FnMut<(usize,), [usize; K]> for array::nested_from_fn::{closure}<K>}
-*/
-/**
-A monomorphic instance of array.nested_from_fn.call_mut_03
-with const generics
-- K= 4
-*/
-Eurydice_arr_cc array_nested_from_fn_call_mut_03_23(void **_, size_t tupled_args);
-
-/**
-This function found in impl {impl core::ops::function::FnOnce<(usize,), [usize; K]> for array::nested_from_fn::{closure}<K>}
-*/
-/**
-A monomorphic instance of array.nested_from_fn.call_once_ed
-with const generics
-- K= 4
-*/
-Eurydice_arr_cc array_nested_from_fn_call_once_ed_23(size_t _);
-
-/**
-A monomorphic instance of array.nested_from_fn
-with const generics
-- K= 4
-*/
-Eurydice_arr_89 array_nested_from_fn_23(void);
-
-/**
-This function found in impl {impl core::ops::function::FnMut<(u32,), u16> for array::plus_one::{closure}<K>}
-*/
-/**
-A monomorphic instance of array.plus_one.call_mut_be
-with const generics
-- K= 1
-*/
-uint16_t array_plus_one_call_mut_be_6c(void **_, uint32_t tupled_args);
-
-/**
-This function found in impl {impl core::ops::function::FnOnce<(u32,), u16> for array::plus_one::{closure}<K>}
-*/
-/**
-A monomorphic instance of array.plus_one.call_once_bd
-with const generics
-- K= 1
-*/
-uint16_t array_plus_one_call_once_bd_6c(uint32_t _);
-
-/**
-A monomorphic instance of array.plus_one
-with const generics
-- K= 1
-*/
-Eurydice_arr_96 array_plus_one_6c(Eurydice_arr_d5 x);
-
-/**
-A monomorphic instance of array.const_eq
-with const generics
-- K= 2
-*/
-bool array_const_eq_af(Eurydice_arr_a0 x, Eurydice_arr_a0 y);
+bool array_const_eq__2___usize_(Eurydice_arr_a0 x, Eurydice_arr_a0 y);
 
 uint8_t array_fun(Eurydice_dst_ref_shared_60 x);
 

@@ -56,87 +56,36 @@ static Eurydice_dst_ref_mut_b5 array_to_slice_mut_4e(Eurydice_arr_ba *a)
   return lit;
 }
 
-/**
-This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitClause1]}
-*/
-/**
-A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr uint8_t[[$4size_t]], core_array_TryFromSliceError
-
-*/
-static Eurydice_array_u8x4 unwrap_37_cc(core_result_Result_c7 self)
-{
-  if (self.tag == core_result_Ok)
-  {
-    return self.val.case_Ok;
-  }
-  else
-  {
-    KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n", __FILE__, __LINE__, "unwrap not Ok");
-    KRML_HOST_EXIT(255U);
-  }
-}
-
-/**
-This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitClause1]}
-*/
-/**
-A monomorphic instance of core.result.unwrap_37
-with types const Eurydice_arr uint8_t[[$4size_t]]*, core_array_TryFromSliceError
-
-*/
-static const Eurydice_array_u8x4 *unwrap_37_7f(core_result_Result_90 self)
-{
-  if (self.tag == core_result_Ok)
-  {
-    return self.val.case_Ok;
-  }
-  else
-  {
-    KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n", __FILE__, __LINE__, "unwrap not Ok");
-    KRML_HOST_EXIT(255U);
-  }
-}
-
 void slice_array_f1(void)
 {
   Eurydice_arr_ba
   x =
     { .data = { { .data = { 0U } }, { .data = { 0U } }, { .data = { 0U } }, { .data = { 0U } } } };
-  Eurydice_dst_ref_mut_b5
-  y0 =
-    Eurydice_slice_split_at_mut(array_to_slice_mut_4e(&x),
-      (size_t)2U,
-      Eurydice_array_u8x4,
-      Eurydice_dst_ref_mut_b5_x2).fst;
+  Eurydice_dst_ref_mut_b5 slice = array_to_slice_mut_4e(&x);
+  size_t mid = (size_t)2U;
+  EURYDICE_ASSERT(mid <= slice.meta, "split index out of bounds");
+  Eurydice_dst_ref_mut_b5 y0 = { .ptr = slice.ptr, .meta = mid };
   y0.ptr[0U].data[0U] = 1U;
   uint8_t actual = x.data[0U].data[0U];
   uint8_t expected = 1U;
   const_uint8_t__x2 uu____0 = { .fst = &actual, .snd = &expected };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
-/**
-A monomorphic instance of slice_array.f4
-with const generics
-- K= 4
-*/
-void slice_array_f4_23(void)
+void slice_array_f4__4___usize_(void)
 {
   Eurydice_arr_ba
   x =
     { .data = { { .data = { 0U } }, { .data = { 0U } }, { .data = { 0U } }, { .data = { 0U } } } };
-  Eurydice_dst_ref_mut_b5
-  y0 =
-    Eurydice_slice_split_at_mut(array_to_slice_mut_4e(&x),
-      (size_t)2U,
-      Eurydice_array_u8x4,
-      Eurydice_dst_ref_mut_b5_x2).fst;
+  Eurydice_dst_ref_mut_b5 slice = array_to_slice_mut_4e(&x);
+  size_t mid = (size_t)2U;
+  EURYDICE_ASSERT(mid <= slice.meta, "split index out of bounds");
+  Eurydice_dst_ref_mut_b5 y0 = { .ptr = slice.ptr, .meta = mid };
   y0.ptr[0U].data[0U] = 1U;
   uint8_t actual = x.data[0U].data[0U];
   uint8_t expected = 1U;
   const_uint8_t__x2 uu____0 = { .fst = &actual, .snd = &expected };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
 void slice_array_f2(void)
@@ -144,22 +93,20 @@ void slice_array_f2(void)
   Eurydice_arr_ba
   x =
     { .data = { { .data = { 0U } }, { .data = { 0U } }, { .data = { 0U } }, { .data = { 0U } } } };
-  Eurydice_dst_ref_mut_b5
-  y0 =
-    Eurydice_slice_split_at_mut(array_to_slice_mut_4e(&x),
-      (size_t)2U,
-      Eurydice_array_u8x4,
-      Eurydice_dst_ref_mut_b5_x2).fst;
+  Eurydice_dst_ref_mut_b5 slice = array_to_slice_mut_4e(&x);
+  size_t mid = (size_t)2U;
+  EURYDICE_ASSERT(mid <= slice.meta, "split index out of bounds");
+  Eurydice_dst_ref_mut_b5 y0 = { .ptr = slice.ptr, .meta = mid };
   Eurydice_array_u8x4 z = y0.ptr[0U];
   z.data[0U] = 1U;
   uint8_t actual = x.data[0U].data[0U];
   uint8_t expected = 0U;
   const_uint8_t__x2 uu____0 = { .fst = &actual, .snd = &expected };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
   /* original Rust expression is not an lvalue in C */
   uint8_t lvalue = 1U;
   const_uint8_t__x2 uu____1 = { .fst = &z.data[0U], .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "panic!");
+  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "assertion failed");
 }
 
 void slice_array_f3(void)
@@ -167,81 +114,206 @@ void slice_array_f3(void)
   /* original Rust expression is not an lvalue in C */
   Eurydice_array_u8x4 lvalue0 = { .data = { 0U } };
   Eurydice_borrow_slice_u8 x1 = array_to_slice_shared_98(&lvalue0);
-  Eurydice_array_u8x4 arr0;
-  memcpy(arr0.data, x1.ptr, (size_t)4U * sizeof (uint8_t));
-  Eurydice_array_u8x4
-  y1 =
-    unwrap_37_cc((
-        KRML_CLITERAL(core_result_Result_c7){ .tag = core_result_Ok, .val = { .case_Ok = arr0 } }
-      ));
+  Eurydice_array_u8x4 unwrapped0;
+  Eurydice_borrow_slice_u8 slice0 = x1;
+  core_result_Result___u8__4___usize___core__array__TryFromSliceError_ result0;
+  if (slice0.meta == (size_t)4U)
+  {
+    Eurydice_array_u8x4 arr;
+    memcpy(arr.data, slice0.ptr, (size_t)4U * sizeof (uint8_t));
+    result0 =
+      (
+        KRML_CLITERAL(core_result_Result___u8__4___usize___core__array__TryFromSliceError_){
+          .tag = core_result_Result_Ok,
+          .val = { .case_Ok = arr }
+        }
+      );
+  }
+  else
+  {
+    result0 =
+      (
+        KRML_CLITERAL(core_result_Result___u8__4___usize___core__array__TryFromSliceError_){
+          .tag = core_result_Result_Err,
+          .val = { .case_Err = (uint8_t)0U }
+        }
+      );
+  }
+  if (result0.tag == core_result_Result_Ok)
+  {
+    Eurydice_array_u8x4 value = result0.val.case_Ok;
+    unwrapped0 = value;
+  }
+  else
+  {
+    KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n", __FILE__, __LINE__, "unwrap not Ok");
+    KRML_HOST_EXIT(255U);
+  }
+  Eurydice_array_u8x4 y1 = unwrapped0;
   /* original Rust expression is not an lvalue in C */
   Eurydice_array_u8x4 lvalue1 = { .data = { 0U } };
   Eurydice_borrow_slice_u8 x2 = array_to_slice_shared_98(&lvalue1);
-  Eurydice_borrow_slice_u8 uu____0 = x2;
-  Eurydice_array_u8x4 arr1;
-  memcpy(arr1.data, uu____0.ptr, (size_t)4U * sizeof (uint8_t));
-  const
-  Eurydice_array_u8x4
-  *y2 =
-    unwrap_37_7f(Eurydice_slice_to_ref_array2((size_t)4U,
-        uu____0,
-        &arr1,
-        Eurydice_borrow_slice_u8,
-        const Eurydice_array_u8x4 *,
-        core_array_TryFromSliceError,
-        core_result_Result_90));
+  const Eurydice_array_u8x4 *unwrapped1;
+  Eurydice_borrow_slice_u8 slice1 = x2;
+  core_result_Result_______u8__4___usize___core__array__TryFromSliceError_ result1;
+  if (slice1.meta == (size_t)4U)
+  {
+    result1 =
+      (
+        KRML_CLITERAL(core_result_Result_______u8__4___usize___core__array__TryFromSliceError_){
+          .tag = core_result_Result_Ok,
+          .val = { .case_Ok = (const Eurydice_array_u8x4 *)slice1.ptr }
+        }
+      );
+  }
+  else
+  {
+    result1 =
+      (
+        KRML_CLITERAL(core_result_Result_______u8__4___usize___core__array__TryFromSliceError_){
+          .tag = core_result_Result_Err,
+          .val = { .case_Err = (uint8_t)0U }
+        }
+      );
+  }
+  if (result1.tag == core_result_Result_Ok)
+  {
+    const Eurydice_array_u8x4 *value = result1.val.case_Ok;
+    unwrapped1 = value;
+  }
+  else
+  {
+    KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n", __FILE__, __LINE__, "unwrap not Ok");
+    KRML_HOST_EXIT(255U);
+  }
+  const Eurydice_array_u8x4 *y2 = unwrapped1;
   /* original Rust expression is not an lvalue in C */
   Eurydice_array_u8x4 lvalue = { .data = { 0U } };
   Eurydice_mut_borrow_slice_u8 x3 = array_to_slice_mut_98(&lvalue);
-  Eurydice_array_u8x4 arr;
-  memcpy(arr.data, x3.ptr, (size_t)4U * sizeof (uint8_t));
-  Eurydice_array_u8x4
-  y3 =
-    unwrap_37_cc((
-        KRML_CLITERAL(core_result_Result_c7){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
-      ));
-  const_uint8_t__x2 uu____1 = { .fst = &y1.data[0U], .snd = &y2->data[0U] };
-  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "panic!");
-  const_uint8_t__x2 uu____2 = { .fst = &y1.data[0U], .snd = &y3.data[0U] };
-  EURYDICE_ASSERT(*uu____2.fst == *uu____2.snd, "panic!");
+  Eurydice_array_u8x4 unwrapped;
+  Eurydice_mut_borrow_slice_u8 slice = x3;
+  core_result_Result___u8__4___usize___core__array__TryFromSliceError_ result;
+  if (slice.meta == (size_t)4U)
+  {
+    Eurydice_array_u8x4 arr;
+    memcpy(arr.data, slice.ptr, (size_t)4U * sizeof (uint8_t));
+    result =
+      (
+        KRML_CLITERAL(core_result_Result___u8__4___usize___core__array__TryFromSliceError_){
+          .tag = core_result_Result_Ok,
+          .val = { .case_Ok = arr }
+        }
+      );
+  }
+  else
+  {
+    result =
+      (
+        KRML_CLITERAL(core_result_Result___u8__4___usize___core__array__TryFromSliceError_){
+          .tag = core_result_Result_Err,
+          .val = { .case_Err = (uint8_t)0U }
+        }
+      );
+  }
+  if (result.tag == core_result_Result_Ok)
+  {
+    Eurydice_array_u8x4 value = result.val.case_Ok;
+    unwrapped = value;
+  }
+  else
+  {
+    KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n", __FILE__, __LINE__, "unwrap not Ok");
+    KRML_HOST_EXIT(255U);
+  }
+  Eurydice_array_u8x4 y3 = unwrapped;
+  const_uint8_t__x2 uu____0 = { .fst = &y1.data[0U], .snd = &y2->data[0U] };
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
+  const_uint8_t__x2 uu____1 = { .fst = &y1.data[0U], .snd = &y3.data[0U] };
+  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "assertion failed");
 }
 
-/**
-A monomorphic instance of slice_array.f5
-with const generics
-- K= 4
-*/
-void slice_array_f5_23(void)
+void slice_array_f5__4___usize_(void)
 {
   /* original Rust expression is not an lvalue in C */
   Eurydice_array_u8x4 lvalue0 = { .data = { 0U } };
   Eurydice_borrow_slice_u8 x1 = array_to_slice_shared_98(&lvalue0);
-  Eurydice_array_u8x4 arr0;
-  memcpy(arr0.data, x1.ptr, (size_t)4U * sizeof (uint8_t));
-  Eurydice_array_u8x4
-  y1 =
-    unwrap_37_cc((
-        KRML_CLITERAL(core_result_Result_c7){ .tag = core_result_Ok, .val = { .case_Ok = arr0 } }
-      ));
+  Eurydice_array_u8x4 unwrapped;
+  Eurydice_borrow_slice_u8 slice0 = x1;
+  core_result_Result___u8__4___usize___core__array__TryFromSliceError_ result0;
+  if (slice0.meta == (size_t)4U)
+  {
+    Eurydice_array_u8x4 arr;
+    memcpy(arr.data, slice0.ptr, (size_t)4U * sizeof (uint8_t));
+    result0 =
+      (
+        KRML_CLITERAL(core_result_Result___u8__4___usize___core__array__TryFromSliceError_){
+          .tag = core_result_Result_Ok,
+          .val = { .case_Ok = arr }
+        }
+      );
+  }
+  else
+  {
+    result0 =
+      (
+        KRML_CLITERAL(core_result_Result___u8__4___usize___core__array__TryFromSliceError_){
+          .tag = core_result_Result_Err,
+          .val = { .case_Err = (uint8_t)0U }
+        }
+      );
+  }
+  if (result0.tag == core_result_Result_Ok)
+  {
+    Eurydice_array_u8x4 value = result0.val.case_Ok;
+    unwrapped = value;
+  }
+  else
+  {
+    KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n", __FILE__, __LINE__, "unwrap not Ok");
+    KRML_HOST_EXIT(255U);
+  }
+  Eurydice_array_u8x4 y1 = unwrapped;
+  Eurydice_borrow_slice_u8 x2;
   /* original Rust expression is not an lvalue in C */
   Eurydice_array_u8x4 lvalue = { .data = { 0U } };
-  Eurydice_borrow_slice_u8
-  x2 = core_array___T__N___as_slice((size_t)4U, &lvalue, uint8_t, Eurydice_borrow_slice_u8);
-  Eurydice_borrow_slice_u8 uu____0 = x2;
-  Eurydice_array_u8x4 arr;
-  memcpy(arr.data, uu____0.ptr, (size_t)4U * sizeof (uint8_t));
-  const
-  Eurydice_array_u8x4
-  *y2 =
-    unwrap_37_7f(Eurydice_slice_to_ref_array2((size_t)4U,
-        uu____0,
-        &arr,
-        Eurydice_borrow_slice_u8,
-        const Eurydice_array_u8x4 *,
-        core_array_TryFromSliceError,
-        core_result_Result_90));
-  const_uint8_t__x2 uu____1 = { .fst = &y1.data[0U], .snd = &y2->data[0U] };
-  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "panic!");
+  x2.ptr = lvalue.data;
+  x2.meta = (size_t)4U;
+  const Eurydice_array_u8x4 *unwrapped0;
+  Eurydice_borrow_slice_u8 slice = x2;
+  core_result_Result_______u8__4___usize___core__array__TryFromSliceError_ result;
+  if (slice.meta == (size_t)4U)
+  {
+    result =
+      (
+        KRML_CLITERAL(core_result_Result_______u8__4___usize___core__array__TryFromSliceError_){
+          .tag = core_result_Result_Ok,
+          .val = { .case_Ok = (const Eurydice_array_u8x4 *)slice.ptr }
+        }
+      );
+  }
+  else
+  {
+    result =
+      (
+        KRML_CLITERAL(core_result_Result_______u8__4___usize___core__array__TryFromSliceError_){
+          .tag = core_result_Result_Err,
+          .val = { .case_Err = (uint8_t)0U }
+        }
+      );
+  }
+  if (result.tag == core_result_Result_Ok)
+  {
+    const Eurydice_array_u8x4 *value = result.val.case_Ok;
+    unwrapped0 = value;
+  }
+  else
+  {
+    KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n", __FILE__, __LINE__, "unwrap not Ok");
+    KRML_HOST_EXIT(255U);
+  }
+  const Eurydice_array_u8x4 *y2 = unwrapped0;
+  const_uint8_t__x2 uu____0 = { .fst = &y1.data[0U], .snd = &y2->data[0U] };
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
 void slice_array_main(void)
@@ -249,7 +321,7 @@ void slice_array_main(void)
   slice_array_f1();
   slice_array_f2();
   slice_array_f3();
-  slice_array_f4_23();
-  slice_array_f5_23();
+  slice_array_f4__4___usize_();
+  slice_array_f5__4___usize_();
 }
 

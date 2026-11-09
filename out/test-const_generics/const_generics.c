@@ -36,13 +36,13 @@ static Eurydice_borrow_slice_u8 array_to_slice_shared_98(const Eurydice_array_u8
 }
 
 /**
-A monomorphic instance of Eurydice.array_to_subslice_to_mut
-with types uint8_t, core_ops_range_RangeTo size_t, Eurydice_derefed_slice uint8_t
+A monomorphic instance of Eurydice.array_to_subslice_to_mono_mut
+with types uint8_t
 with const generics
 - N= 8
 */
 static Eurydice_mut_borrow_slice_u8
-array_to_subslice_to_mut_21(Eurydice_array_u8x8 *a, size_t r)
+array_to_subslice_to_mono_mut_6e(Eurydice_array_u8x8 *a, size_t r)
 {
   Eurydice_mut_borrow_slice_u8 lit;
   lit.ptr = a->data;
@@ -51,13 +51,13 @@ array_to_subslice_to_mut_21(Eurydice_array_u8x8 *a, size_t r)
 }
 
 /**
-A monomorphic instance of Eurydice.array_to_subslice_from_mut
-with types uint8_t, core_ops_range_RangeFrom size_t, Eurydice_derefed_slice uint8_t
+A monomorphic instance of Eurydice.array_to_subslice_from_mono_mut
+with types uint8_t
 with const generics
 - N= 8
 */
 static Eurydice_mut_borrow_slice_u8
-array_to_subslice_from_mut_5f(Eurydice_array_u8x8 *a, size_t r)
+array_to_subslice_from_mono_mut_6e(Eurydice_array_u8x8 *a, size_t r)
 {
   return
     (KRML_CLITERAL(Eurydice_mut_borrow_slice_u8){ .ptr = a->data + r, .meta = (size_t)8U - r });
@@ -77,14 +77,8 @@ static Eurydice_dst_ref_shared_0c array_to_slice_shared_49(const Eurydice_arr_a0
   return lit;
 }
 
-/**
-A monomorphic instance of const_generics.mk_pairs
-with types uint32_t, uint64_t
-with const generics
-- N= 2
-- M= 4
-*/
-const_generics_Pair_30 const_generics_mk_pairs_67(uint32_t x, uint64_t y)
+const_generics_Pair__u32__u32__2___usize__2___usize_
+const_generics_mk_pairs__u32__u64__2___usize__4___usize_(uint32_t x, uint64_t y)
 {
   Eurydice_arr_a0 a1;
   uint32_t repeat_expression0[2U];
@@ -94,34 +88,35 @@ const_generics_Pair_30 const_generics_mk_pairs_67(uint32_t x, uint64_t y)
   uint64_t repeat_expression[4U];
   KRML_MAYBE_FOR4(i, (size_t)0U, (size_t)4U, (size_t)1U, repeat_expression[i] = y;);
   memcpy(a2.data, repeat_expression, (size_t)4U * sizeof (uint64_t));
-  const_generics_Pair_67 p1 = { .left = a1, .right = a2 };
-  const_generics_Pair_54 p2 = { .left = a2, .right = a1 };
-  return (KRML_CLITERAL(const_generics_Pair_30){ .left = p1.left, .right = p2.right });
+  const_generics_Pair__u32__u64__2___usize__4___usize_ p1 = { .left = a1, .right = a2 };
+  const_generics_Pair__u64__u32__4___usize__2___usize_ p2 = { .left = a2, .right = a1 };
+  return
+    (
+      KRML_CLITERAL(const_generics_Pair__u32__u32__2___usize__2___usize_){
+        .left = p1.left,
+        .right = p2.right
+      }
+    );
 }
 
 void const_generics_main1(void)
 {
-  const_generics_Pair_30 uu____0 = const_generics_mk_pairs_67(0U, 0ULL);
+  const_generics_Pair__u32__u32__2___usize__2___usize_
+  uu____0 = const_generics_mk_pairs__u32__u64__2___usize__4___usize_(0U, 0ULL);
   Eurydice_arr_a0 left = uu____0.left;
   Eurydice_arr_a0 right = uu____0.right;
   uint32_t expected = 0U;
   const_uint32_t__x2 uu____1 = { .fst = &left.data[0U], .snd = &expected };
-  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "panic!");
+  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "assertion failed");
   const_uint32_t__x2 uu____2 = { .fst = &left.data[1U], .snd = &expected };
-  EURYDICE_ASSERT(*uu____2.fst == *uu____2.snd, "panic!");
+  EURYDICE_ASSERT(*uu____2.fst == *uu____2.snd, "assertion failed");
   const_uint32_t__x2 uu____3 = { .fst = &right.data[0U], .snd = &expected };
-  EURYDICE_ASSERT(*uu____3.fst == *uu____3.snd, "panic!");
+  EURYDICE_ASSERT(*uu____3.fst == *uu____3.snd, "assertion failed");
   const_uint32_t__x2 uu____4 = { .fst = &right.data[1U], .snd = &expected };
-  EURYDICE_ASSERT(*uu____4.fst == *uu____4.snd, "panic!");
+  EURYDICE_ASSERT(*uu____4.fst == *uu____4.snd, "assertion failed");
 }
 
-/**
-A monomorphic instance of const_generics.f
-with const generics
-- FOO= 1
-- BAR= 2
-*/
-bool const_generics_f_06(uint32_t x, size_t y)
+bool const_generics_f__1___usize__2___u32_(uint32_t x, size_t y)
 {
   Eurydice_arr_d5 arr1;
   uint32_t repeat_expression0[1U];
@@ -142,13 +137,7 @@ bool const_generics_f_06(uint32_t x, size_t y)
   return arr2.data[0U] == (size_t)1U;
 }
 
-/**
-A monomorphic instance of const_generics.f
-with const generics
-- FOO= 3
-- BAR= 4
-*/
-bool const_generics_f_16(uint32_t x, size_t y)
+bool const_generics_f__3___usize__4___u32_(uint32_t x, size_t y)
 {
   Eurydice_arr_a5 arr1;
   uint32_t repeat_expression0[3U];
@@ -165,15 +154,9 @@ bool const_generics_f_16(uint32_t x, size_t y)
   return arr2.data[0U] == (size_t)3U;
 }
 
-/**
-A monomorphic instance of const_generics.g
-with const generics
-- BAR= 3
-- FOO= 4
-*/
-bool const_generics_g_16(uint32_t x, size_t y)
+bool const_generics_g__3___usize__4___u32_(uint32_t x, size_t y)
 {
-  if (const_generics_f_16(x, y))
+  if (const_generics_f__3___usize__4___u32_(x, y))
   {
     if (x == 4U)
     {
@@ -186,9 +169,9 @@ bool const_generics_g_16(uint32_t x, size_t y)
 void const_generics_main3(void)
 {
   bool x;
-  if (const_generics_f_06(0U, (size_t)0U))
+  if (const_generics_f__1___usize__2___u32_(0U, (size_t)0U))
   {
-    x = const_generics_g_16(0U, (size_t)0U);
+    x = const_generics_g__3___usize__4___u32_(0U, (size_t)0U);
   }
   else
   {
@@ -196,25 +179,24 @@ void const_generics_main3(void)
   }
   bool expected = false;
   const_bool__x2 uu____0 = { .fst = &x, .snd = &expected };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
-/**
-A monomorphic instance of const_generics.serialize
-with const generics
-- OUT_LEN= 8
-*/
-Eurydice_array_u8x8 const_generics_serialize_70(Eurydice_dst_ref_shared_0c re)
+Eurydice_array_u8x8 const_generics_serialize__8___usize_(Eurydice_dst_ref_shared_0c re)
 {
   Eurydice_array_u8x8 out = { .data = { 0U } };
-  Eurydice_mut_borrow_slice_u8 uu____0 = array_to_subslice_to_mut_21(&out, (size_t)4U);
+  Eurydice_mut_borrow_slice_u8 uu____0 = array_to_subslice_to_mono_mut_6e(&out, (size_t)4U);
   /* original Rust expression is not an lvalue in C */
   Eurydice_array_u8x4 lvalue0 = core_num__u32__to_be_bytes(re.ptr[0U]);
-  Eurydice_slice_copy(uu____0, array_to_slice_shared_98(&lvalue0), uint8_t);
-  Eurydice_mut_borrow_slice_u8 uu____1 = array_to_subslice_from_mut_5f(&out, (size_t)4U);
+  memcpy(uu____0.ptr + (size_t)0U,
+    array_to_slice_shared_98(&lvalue0).ptr + (size_t)0U,
+    uu____0.meta * sizeof (uint8_t));
+  Eurydice_mut_borrow_slice_u8 uu____1 = array_to_subslice_from_mono_mut_6e(&out, (size_t)4U);
   /* original Rust expression is not an lvalue in C */
   Eurydice_array_u8x4 lvalue = core_num__u32__to_be_bytes(re.ptr[1U]);
-  Eurydice_slice_copy(uu____1, array_to_slice_shared_98(&lvalue), uint8_t);
+  memcpy(uu____1.ptr + (size_t)0U,
+    array_to_slice_shared_98(&lvalue).ptr + (size_t)0U,
+    uu____1.meta * sizeof (uint8_t));
   return out;
 }
 
@@ -222,7 +204,8 @@ void const_generics_main(void)
 {
   /* original Rust expression is not an lvalue in C */
   Eurydice_arr_a0 lvalue = { .data = { 1U, 2U } };
-  Eurydice_array_u8x8 s = const_generics_serialize_70(array_to_slice_shared_49(&lvalue));
+  Eurydice_array_u8x8
+  s = const_generics_serialize__8___usize_(array_to_slice_shared_49(&lvalue));
   EURYDICE_ASSERT(!!(s.data[3U] == 1U), "assert failure");
   EURYDICE_ASSERT(!!(s.data[7U] == 2U), "assert failure");
 }

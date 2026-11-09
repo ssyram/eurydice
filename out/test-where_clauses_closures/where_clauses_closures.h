@@ -30,13 +30,10 @@ with const generics
 */
 typedef struct Eurydice_arr_58_s { size_t data[1U]; } Eurydice_arr_58;
 
-extern size_t core_clone_impls__impl_core__clone__Clone_for_usize__clone(const size_t *x0);
-
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
+/**
+This function found in impl {impl where_clauses_closures::Ops<1 : usize> for usize}
+*/
+size_t where_clauses_closures_zero_ec(void);
 
 /**
 This function found in impl {impl where_clauses_closures::Ops<1 : usize> for usize}
@@ -44,39 +41,12 @@ This function found in impl {impl where_clauses_closures::Ops<1 : usize> for usi
 size_t where_clauses_closures_of_usize_ec(size_t x);
 
 /**
-This function found in impl {impl where_clauses_closures::Ops<1 : usize> for usize}
+This function found in impl {impl core::ops::function::FnMut<(usize,)> for where_clauses_closures::test::{closure}::<usize, 1 : usize>}
 */
-size_t where_clauses_closures_zero_ec(void);
+size_t
+where_clauses_closures_test_call_mut__usize__1___usize__c9(void **_, size_t tupled_args);
 
-/**
-This function found in impl {impl core::ops::function::FnMut<(usize,), T> for where_clauses_closures::test::{closure}<T, K>[@TraitClause0, @TraitClause1, @TraitClause2]}
-*/
-/**
-A monomorphic instance of where_clauses_closures.test.call_mut_c0
-with types size_t
-with const generics
-- K= 1
-*/
-size_t where_clauses_closures_test_call_mut_c0_df(void **_, size_t tupled_args);
-
-/**
-This function found in impl {impl core::ops::function::FnOnce<(usize,), T> for where_clauses_closures::test::{closure}<T, K>[@TraitClause0, @TraitClause1, @TraitClause2]}
-*/
-/**
-A monomorphic instance of where_clauses_closures.test.call_once_bb
-with types size_t
-with const generics
-- K= 1
-*/
-size_t where_clauses_closures_test_call_once_bb_df(size_t _);
-
-/**
-A monomorphic instance of where_clauses_closures.test
-with types size_t
-with const generics
-- K= 1
-*/
-size_t_x2 where_clauses_closures_test_df(void);
+size_t_x2 where_clauses_closures_test__usize__1___usize_(void);
 
 void where_clauses_closures_main(void);
 

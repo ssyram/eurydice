@@ -42,76 +42,42 @@ with const generics
 */
 typedef struct Eurydice_arr_ba_s { Eurydice_array_u8x4 data[4U]; } Eurydice_arr_ba;
 
-#define core_result_Ok 0
-#define core_result_Err 1
+#define core_result_Result_Ok 0
+#define core_result_Result_Err 1
 
-typedef uint8_t core_result_Result_10;
+typedef uint8_t core_result_Result_______u8__4___usize___core__array__TryFromSliceError__tags;
 
-/**
-A monomorphic instance of core.result.Result
-with types Eurydice_array_u8x4, core_array_TryFromSliceError
-
-*/
-typedef struct core_result_Result_c7_s
+typedef struct core_result_Result___u8__4___usize___core__array__TryFromSliceError__s
 {
-  core_result_Result_10 tag;
+  core_result_Result_______u8__4___usize___core__array__TryFromSliceError__tags tag;
   union {
     Eurydice_array_u8x4 case_Ok;
-    core_array_TryFromSliceError case_Err;
+    uint8_t case_Err;
   }
   val;
 }
-core_result_Result_c7;
+core_result_Result___u8__4___usize___core__array__TryFromSliceError_;
 
-/**
-A monomorphic instance of core.result.Result
-with types const Eurydice_array_u8x4*, core_array_TryFromSliceError
-
-*/
-typedef struct core_result_Result_90_s
+typedef struct core_result_Result_______u8__4___usize___core__array__TryFromSliceError__s
 {
-  core_result_Result_10 tag;
+  core_result_Result_______u8__4___usize___core__array__TryFromSliceError__tags tag;
   union {
     const Eurydice_array_u8x4 *case_Ok;
-    core_array_TryFromSliceError case_Err;
+    uint8_t case_Err;
   }
   val;
 }
-core_result_Result_90;
-
-extern core_result_Result_10
-core_array__impl_core__fmt__Debug_for_core__array__TryFromSliceError__fmt(
-  const core_array_TryFromSliceError *x0,
-  core_fmt_Formatter *x1
-);
-
-extern uint8_t core_clone_impls__impl_core__clone__Clone_for_u8__clone(const uint8_t *x0);
-
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
+core_result_Result_______u8__4___usize___core__array__TryFromSliceError_;
 
 void slice_array_f1(void);
 
-/**
-A monomorphic instance of slice_array.f4
-with const generics
-- K= 4
-*/
-void slice_array_f4_23(void);
+void slice_array_f4__4___usize_(void);
 
 void slice_array_f2(void);
 
 void slice_array_f3(void);
 
-/**
-A monomorphic instance of slice_array.f5
-with const generics
-- K= 4
-*/
-void slice_array_f5_23(void);
+void slice_array_f5__4___usize_(void);
 
 void slice_array_main(void);
 

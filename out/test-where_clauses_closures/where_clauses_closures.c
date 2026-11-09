@@ -17,63 +17,37 @@ const_size_t__x2;
 /**
 This function found in impl {impl where_clauses_closures::Ops<1 : usize> for usize}
 */
-size_t where_clauses_closures_of_usize_ec(size_t x)
-{
-  return x;
-}
-
-/**
-This function found in impl {impl where_clauses_closures::Ops<1 : usize> for usize}
-*/
 size_t where_clauses_closures_zero_ec(void)
 {
   return (size_t)0U;
 }
 
 /**
-This function found in impl {impl core::ops::function::FnMut<(usize,), T> for where_clauses_closures::test::{closure}<T, K>[@TraitClause0, @TraitClause1, @TraitClause2]}
+This function found in impl {impl where_clauses_closures::Ops<1 : usize> for usize}
 */
+size_t where_clauses_closures_of_usize_ec(size_t x)
+{
+  return x;
+}
+
 /**
-A monomorphic instance of where_clauses_closures.test.call_mut_c0
-with types size_t
-with const generics
-- K= 1
+This function found in impl {impl core::ops::function::FnMut<(usize,)> for where_clauses_closures::test::{closure}::<usize, 1 : usize>}
 */
-size_t where_clauses_closures_test_call_mut_c0_df(void **_, size_t tupled_args)
+size_t where_clauses_closures_test_call_mut__usize__1___usize__c9(void **_, size_t tupled_args)
 {
   size_t i = tupled_args;
   return where_clauses_closures_of_usize_ec(i);
 }
 
-/**
-This function found in impl {impl core::ops::function::FnOnce<(usize,), T> for where_clauses_closures::test::{closure}<T, K>[@TraitClause0, @TraitClause1, @TraitClause2]}
-*/
-/**
-A monomorphic instance of where_clauses_closures.test.call_once_bb
-with types size_t
-with const generics
-- K= 1
-*/
-size_t where_clauses_closures_test_call_once_bb_df(size_t _)
-{
-  /* original Rust expression is not an lvalue in C */
-  void *lvalue = (void *)0U;
-  return where_clauses_closures_test_call_mut_c0_df(&lvalue, _);
-}
-
-/**
-A monomorphic instance of where_clauses_closures.test
-with types size_t
-with const generics
-- K= 1
-*/
-size_t_x2 where_clauses_closures_test_df(void)
+size_t_x2 where_clauses_closures_test__usize__1___usize_(void)
 {
   Eurydice_arr_58 arr_struct;
   {
     /* original Rust expression is not an lvalue in C */
     void *lvalue = (void *)0U;
-    arr_struct.data[0U] = where_clauses_closures_test_call_mut_c0_df(&lvalue, (size_t)0U);
+    arr_struct.data[0U] =
+      where_clauses_closures_test_call_mut__usize__1___usize__c9(&lvalue,
+        (size_t)0U);
   }
   Eurydice_arr_58 x = arr_struct;
   size_t y = where_clauses_closures_zero_ec();
@@ -82,10 +56,10 @@ size_t_x2 where_clauses_closures_test_df(void)
 
 void where_clauses_closures_main(void)
 {
-  size_t_x2 uu____0 = where_clauses_closures_test_df();
+  size_t_x2 uu____0 = where_clauses_closures_test__usize__1___usize_();
   size_t x = uu____0.fst;
   size_t y = uu____0.snd;
   const_size_t__x2 uu____1 = { .fst = &x, .snd = &y };
-  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "panic!");
+  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "assertion failed");
 }
 

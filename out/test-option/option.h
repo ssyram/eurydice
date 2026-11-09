@@ -15,6 +15,8 @@
 extern "C" {
 #endif
 
+typedef struct Eurydice_arr_b2_s Eurydice_arr_b2;
+
 /**
 A monomorphic instance of Eurydice.arr
 with types uint8_t
@@ -23,34 +25,24 @@ with const generics
 */
 typedef struct Eurydice_arr_b2_s { uint8_t data[16U]; } Eurydice_arr_b2;
 
-#define core_option_None 0
-#define core_option_Some 1
+#define core_option_Option_None 0
+#define core_option_Option_Some 1
 
-typedef uint8_t core_option_Option_9e_tags;
+typedef uint8_t core_option_Option_______u8__16___usize___tags;
 
-/**
-A monomorphic instance of core.option.Option
-with types Eurydice_arr_b2
-
-*/
-typedef struct core_option_Option_9e_s
+typedef struct core_option_Option___u8__16___usize___s
 {
-  core_option_Option_9e_tags tag;
+  core_option_Option_______u8__16___usize___tags tag;
   Eurydice_arr_b2 f0;
 }
-core_option_Option_9e;
+core_option_Option___u8__16___usize__;
 
-/**
-A monomorphic instance of core.option.Option
-with types const Eurydice_arr_b2*
-
-*/
-typedef struct core_option_Option_4d_s
+typedef struct core_option_Option_______u8__16___usize___s
 {
-  core_option_Option_9e_tags tag;
+  core_option_Option_______u8__16___usize___tags tag;
   const Eurydice_arr_b2 *f0;
 }
-core_option_Option_4d;
+core_option_Option_______u8__16___usize__;
 
 /**
  Converts from `&Option<T>` to `Option<&T>`.
@@ -75,23 +67,12 @@ core_option_Option_4d;
  ```
 */
 /**
-This function found in impl {core::option::Option<T>[@TraitClause0]}
+This function found in impl {core::option::Option::<[u8; 16 : usize]>}
 */
-/**
-A monomorphic instance of core.option.as_ref_99
-with types Eurydice_arr uint8_t[[$16size_t]]
+core_option_Option_______u8__16___usize__
+core_option_as_ref___u8__16___usize___74(const core_option_Option___u8__16___usize__ *self);
 
-*/
-core_option_Option_4d core_option_as_ref_99_4f(const core_option_Option_9e *self);
-
-typedef Eurydice_arr_b2 option_Val;
-
-typedef core_option_Option_9e option_S;
-
-/**
-This function found in impl {option::S}
-*/
-core_option_Option_4d option_option_ref_b6(const core_option_Option_9e *self);
+typedef core_option_Option___u8__16___usize__ option_S;
 
 void option_main(void);
 

@@ -23,91 +23,83 @@ with const generics
 */
 typedef struct Eurydice_arr_e5_s { uint32_t data[4U]; } Eurydice_arr_e5;
 
-extern uint32_t core_clone_impls__impl_core__clone__Clone_for_u32__clone(const uint32_t *x0);
-
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
-
-typedef struct more_dst_T1_s
-{
-  uint32_t foo;
-  uint32_t data[];
-}
-more_dst_T1;
-
-/**
-A monomorphic instance of Eurydice.dst_ref_shared
-with types more_dst_T1, size_t
-
-*/
-typedef struct Eurydice_dst_ref_shared_62_s
-{
-  const more_dst_T1 *ptr;
-  size_t meta;
-}
-Eurydice_dst_ref_shared_62;
-
-typedef struct more_dst_TS1_s
+typedef struct more_dst_S___u32__4___usize___s
 {
   uint32_t foo;
   Eurydice_arr_e5 data;
 }
-more_dst_TS1;
+more_dst_S___u32__4___usize__;
 
-typedef struct more_dst_T2_s
+typedef struct more_dst_S___u32___s
 {
   uint32_t foo;
-  more_dst_T1 data;
+  uint32_t data[];
 }
-more_dst_T2;
+more_dst_S___u32__;
 
 /**
 A monomorphic instance of Eurydice.dst_ref_shared
-with types more_dst_T2, size_t
+with types more_dst_S_<[u32]>, size_t
 
 */
-typedef struct Eurydice_dst_ref_shared_21_s
+typedef struct Eurydice_dst_ref_shared_ce_s
 {
-  const more_dst_T2 *ptr;
+  const more_dst_S___u32__ *ptr;
   size_t meta;
 }
-Eurydice_dst_ref_shared_21;
+Eurydice_dst_ref_shared_ce;
 
-typedef struct more_dst_TS2_s
+typedef struct more_dst_S__more_dst__S____u32____s
 {
   uint32_t foo;
-  more_dst_TS1 data;
+  more_dst_S___u32__ data;
 }
-more_dst_TS2;
-
-typedef struct more_dst_T3_s
-{
-  uint32_t foo;
-  more_dst_T2 data;
-}
-more_dst_T3;
+more_dst_S__more_dst__S____u32___;
 
 /**
 A monomorphic instance of Eurydice.dst_ref_shared
-with types more_dst_T3, size_t
+with types more_dst_S_<more_dst::S::<[u32]>>, size_t
 
 */
-typedef struct Eurydice_dst_ref_shared_a8_s
+typedef struct Eurydice_dst_ref_shared_aa_s
 {
-  const more_dst_T3 *ptr;
+  const more_dst_S__more_dst__S____u32___ *ptr;
   size_t meta;
 }
-Eurydice_dst_ref_shared_a8;
+Eurydice_dst_ref_shared_aa;
 
-typedef struct more_dst_TS3_s
+typedef struct more_dst_S__more_dst__S____u32__4___usize____s
 {
   uint32_t foo;
-  more_dst_TS2 data;
+  more_dst_S___u32__4___usize__ data;
 }
-more_dst_TS3;
+more_dst_S__more_dst__S____u32__4___usize___;
+
+typedef struct more_dst_S__more_dst__S___more_dst__S____u32_____s
+{
+  uint32_t foo;
+  more_dst_S__more_dst__S____u32___ data;
+}
+more_dst_S__more_dst__S___more_dst__S____u32____;
+
+/**
+A monomorphic instance of Eurydice.dst_ref_shared
+with types more_dst_S_<more_dst::S::<more_dst::S::<[u32]>>>, size_t
+
+*/
+typedef struct Eurydice_dst_ref_shared_d8_s
+{
+  const more_dst_S__more_dst__S___more_dst__S____u32____ *ptr;
+  size_t meta;
+}
+Eurydice_dst_ref_shared_d8;
+
+typedef struct more_dst_S__more_dst__S___more_dst__S____u32__4___usize_____s
+{
+  uint32_t foo;
+  more_dst_S__more_dst__S____u32__4___usize___ data;
+}
+more_dst_S__more_dst__S___more_dst__S____u32__4___usize____;
 
 void more_dst_main(void);
 

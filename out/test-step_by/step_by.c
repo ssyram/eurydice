@@ -19,13 +19,12 @@ void step_by_bar(void)
   int32_t i0 = 0;
   for (int32_t i = 0; i < 24; i += (int32_t)(size_t)6U)
   {
-    int32_t j = i;
-    i0 += j;
+    i0 += i;
   }
   /* original Rust expression is not an lvalue in C */
   int32_t lvalue = 36;
   const_int32_t__x2 uu____0 = { .fst = &i0, .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
 void step_by_main1(void)
@@ -34,13 +33,11 @@ void step_by_main1(void)
   int32_t i0 = 0;
   for (int32_t i = 0; i < 24; i += (int32_t)(size_t)6U)
   {
-    int32_t j = i;
-    i0 += j;
+    i0 += i;
   }
   for (int32_t i = 0; i < 24; i += (int32_t)(size_t)6U)
   {
-    int32_t j = i;
-    i0 += j;
+    i0 += i;
   }
 }
 

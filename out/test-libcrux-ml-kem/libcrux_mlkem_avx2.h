@@ -465,24 +465,9 @@ __m256i libcrux_ml_kem_vector_avx2_add_14(__m256i lhs, const __m256i *rhs);
 
 void libcrux_ml_kem_vector_avx2_to_bytes(__m256i x, Eurydice_mut_borrow_slice_u8 bytes);
 
-/**
-This function found in impl {impl libcrux_ml_kem::vector::traits::Operations for libcrux_ml_kem::vector::avx2::SIMD256Vector}
-*/
-void libcrux_ml_kem_vector_avx2_to_bytes_14(__m256i x, Eurydice_mut_borrow_slice_u8 bytes);
-
 __m256i libcrux_ml_kem_vector_avx2_from_bytes(Eurydice_borrow_slice_u8 array);
 
-/**
-This function found in impl {impl libcrux_ml_kem::vector::traits::Operations for libcrux_ml_kem::vector::avx2::SIMD256Vector}
-*/
-__m256i libcrux_ml_kem_vector_avx2_from_bytes_14(Eurydice_borrow_slice_u8 array);
-
 Eurydice_arr_d6 libcrux_ml_kem_vector_avx2_vec_to_i16_array(__m256i v);
-
-/**
-This function found in impl {impl libcrux_ml_kem::vector::traits::Operations for libcrux_ml_kem::vector::avx2::SIMD256Vector}
-*/
-Eurydice_arr_d6 libcrux_ml_kem_vector_avx2_to_i16_array_14(__m256i x);
 
 __m256i libcrux_ml_kem_vector_avx2_vec_from_i16_array(Eurydice_borrow_slice_i16 array);
 
@@ -497,11 +482,6 @@ __m256i libcrux_ml_kem_vector_avx2_vec_zero(void);
 This function found in impl {impl libcrux_ml_kem::vector::traits::Operations for libcrux_ml_kem::vector::avx2::SIMD256Vector}
 */
 __m256i libcrux_ml_kem_vector_avx2_ZERO_14(void);
-
-/**
-This function found in impl {impl core::clone::Clone for libcrux_ml_kem::vector::avx2::SIMD256Vector}
-*/
-__m256i libcrux_ml_kem_vector_avx2_clone_a4(const __m256i *self);
 
 #define LIBCRUX_ML_KEM_VECTOR_AVX2_NTT_NTT_MULTIPLY_PERMUTE_WITH (216)
 

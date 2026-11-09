@@ -11,8 +11,7 @@ uint8_t for_other(Eurydice_borrow_slice_u8 input)
 {
   for (int32_t i = 0; i < 5; i++)
   {
-    int32_t i0 = i;
-    if (i0 == 2)
+    if (i == 2)
     {
       return 6U;
     }

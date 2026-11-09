@@ -31,17 +31,17 @@ Eurydice_dst_ref_mut_0c;
 A monomorphic instance of Eurydice.arr
 with types uint32_t
 with const generics
-- $3size_t
+- $4size_t
 */
-typedef struct Eurydice_arr_a5_s { uint32_t data[3U]; } Eurydice_arr_a5;
+typedef struct Eurydice_arr_e5_s { uint32_t data[4U]; } Eurydice_arr_e5;
 
 /**
 A monomorphic instance of Eurydice.arr
 with types uint32_t
 with const generics
-- $4size_t
+- $3size_t
 */
-typedef struct Eurydice_arr_e5_s { uint32_t data[4U]; } Eurydice_arr_e5;
+typedef struct Eurydice_arr_a5_s { uint32_t data[3U]; } Eurydice_arr_a5;
 
 /**
 A monomorphic instance of Eurydice.arr
@@ -51,153 +51,123 @@ with const generics
 */
 typedef struct Eurydice_arr_53_s { Eurydice_arr_a5 data[4U]; } Eurydice_arr_53;
 
-extern uint32_t core_clone_impls__impl_core__clone__Clone_for_u32__clone(const uint32_t *x0);
-
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
-
-typedef struct dst_T2_be_s dst_T2_be;
-
-/**
-A monomorphic instance of Eurydice.dst_ref_mut
-with types dst_T2_be, size_t
-
-*/
-typedef struct Eurydice_dst_ref_mut_b7_s
-{
-  dst_T2_be *ptr;
-  size_t meta;
-}
-Eurydice_dst_ref_mut_b7;
-
-/**
-A monomorphic instance of dst.T2
-with types Eurydice_arr_e5
-
-*/
-typedef struct dst_T2_e9_s
+typedef struct dst_T2___u32__4___usize___s
 {
   size_t header;
   Eurydice_arr_e5 my_data;
 }
-dst_T2_e9;
+dst_T2___u32__4___usize__;
 
-/**
-A monomorphic instance of dst.T2
-with types Eurydice_derefed_slice uint32_t
-
-*/
-typedef struct dst_T2_be_s
-{
-  size_t header;
-  uint32_t my_data[];
-}
-dst_T2_be;
-
-Eurydice_dst_ref_mut_b7 dst_mk(void);
-
-/**
-A monomorphic instance of dst.S
-with types Eurydice_arr_e5
-
-*/
-typedef struct dst_S_e9_s
+typedef struct dst_S___u32__4___usize___s
 {
   uint32_t foo;
   Eurydice_arr_e5 my_data;
 }
-dst_S_e9;
+dst_S___u32__4___usize__;
 
-/**
-A monomorphic instance of dst.S
-with types Eurydice_arr_53
-
-*/
-typedef struct dst_S_93_s
+typedef struct dst_S____u32__3___usize___4___usize___s
 {
   uint32_t foo;
   Eurydice_arr_53 my_data;
 }
-dst_S_93;
+dst_S____u32__3___usize___4___usize__;
 
-typedef struct dst_T_s
+typedef struct dst_T2___u32___s
+{
+  size_t header;
+  uint32_t my_data[];
+}
+dst_T2___u32__;
+
+/**
+A monomorphic instance of Eurydice.dst_ref_mut
+with types dst_T2_<[u32]>, size_t
+
+*/
+typedef struct Eurydice_dst_ref_mut_d1_s
+{
+  dst_T2___u32__ *ptr;
+  size_t meta;
+}
+Eurydice_dst_ref_mut_d1;
+
+Eurydice_dst_ref_mut_d1 dst_mk(void);
+
+typedef struct dst_S___u32___s
 {
   uint32_t foo;
   uint32_t my_data[];
 }
-dst_T;
+dst_S___u32__;
 
 /**
 A monomorphic instance of Eurydice.dst_ref_shared
-with types dst_T, size_t
+with types dst_S_<[u32]>, size_t
 
 */
-typedef struct Eurydice_dst_ref_shared_2f_s
+typedef struct Eurydice_dst_ref_shared_1a_s
 {
-  const dst_T *ptr;
+  const dst_S___u32__ *ptr;
   size_t meta;
 }
-Eurydice_dst_ref_shared_2f;
+Eurydice_dst_ref_shared_1a;
 
 /**
 A monomorphic instance of Eurydice.dst_ref_mut
-with types dst_T, size_t
+with types dst_S_<[u32]>, size_t
 
 */
-typedef struct Eurydice_dst_ref_mut_2f_s
+typedef struct Eurydice_dst_ref_mut_1a_s
 {
-  dst_T *ptr;
+  dst_S___u32__ *ptr;
   size_t meta;
 }
-Eurydice_dst_ref_mut_2f;
+Eurydice_dst_ref_mut_1a;
 
-void dst_check_regular_field(Eurydice_dst_ref_mut_2f x);
-
-void dst_check_var_field(Eurydice_dst_ref_mut_2f x);
-
-void dst_check_regular_field_ref(Eurydice_dst_ref_shared_2f x);
-
-void dst_check_var_field_ref(Eurydice_dst_ref_shared_2f x);
-
-Eurydice_dst_ref_mut_2f dst_alloc(void);
-
-typedef struct dst_T3_s
+typedef struct dst_S____u32__3___usize____s
 {
   uint32_t foo;
   Eurydice_arr_a5 my_data[];
 }
-dst_T3;
+dst_S____u32__3___usize___;
 
 /**
 A monomorphic instance of Eurydice.dst_ref_shared
-with types dst_T3, size_t
+with types dst_S_<[[u32; 3 : usize]]>, size_t
 
 */
-typedef struct Eurydice_dst_ref_shared_bb_s
+typedef struct Eurydice_dst_ref_shared_4b_s
 {
-  const dst_T3 *ptr;
+  const dst_S____u32__3___usize___ *ptr;
   size_t meta;
 }
-Eurydice_dst_ref_shared_bb;
+Eurydice_dst_ref_shared_4b;
 
 /**
 A monomorphic instance of Eurydice.dst_ref_mut
-with types dst_T3, size_t
+with types dst_S_<[[u32; 3 : usize]]>, size_t
 
 */
-typedef struct Eurydice_dst_ref_mut_bb_s
+typedef struct Eurydice_dst_ref_mut_4b_s
 {
-  dst_T3 *ptr;
+  dst_S____u32__3___usize___ *ptr;
   size_t meta;
 }
-Eurydice_dst_ref_mut_bb;
+Eurydice_dst_ref_mut_4b;
 
-Eurydice_dst_ref_mut_bb dst_alloc3(void);
+void dst_check_regular_field(Eurydice_dst_ref_mut_1a x);
 
-void dst_check_var_field_ref3(Eurydice_dst_ref_shared_bb x);
+void dst_check_var_field(Eurydice_dst_ref_mut_1a x);
+
+void dst_check_regular_field_ref(Eurydice_dst_ref_shared_1a x);
+
+void dst_check_var_field_ref(Eurydice_dst_ref_shared_1a x);
+
+Eurydice_dst_ref_mut_1a dst_alloc(void);
+
+Eurydice_dst_ref_mut_4b dst_alloc3(void);
+
+void dst_check_var_field_ref3(Eurydice_dst_ref_shared_4b x);
 
 void dst_main3(void);
 

@@ -8,13 +8,13 @@
 #include "traits.h"
 
 /**
-A monomorphic instance of Eurydice.array_to_subslice_shared
-with types traits_Foo, core_ops_range_Range size_t, Eurydice_derefed_slice traits_Foo
+A monomorphic instance of Eurydice.array_to_subslice_mono_shared
+with types traits_Foo
 with const generics
 - N= 2
 */
 static Eurydice_dst_ref_shared_42
-array_to_subslice_shared_7d(const Eurydice_arr_0e *a, core_ops_range_Range_87 r)
+array_to_subslice_mono_shared_d1(const Eurydice_arr_0e *a, core_ops_range_Range__usize_ r)
 {
   return
     (
@@ -47,9 +47,9 @@ uint32_t traits_to_int_62(const traits_Foo *self)
 }
 
 /**
-This function found in impl {impl traits::ToInt for &'_0 [traits::Foo]}
+This function found in impl {impl traits::ToInt for &'_ [traits::Foo]}
 */
-uint32_t traits_to_int_db(const Eurydice_dst_ref_shared_42 *self)
+uint32_t traits_to_int______3f(const Eurydice_dst_ref_shared_42 *self)
 {
   uint32_t uu____0 = traits_to_int_62(&self->ptr[0U]);
   return uu____0 * traits_to_int_62(&self->ptr[1U]);
@@ -61,8 +61,8 @@ void traits_main(void)
   /* original Rust expression is not an lvalue in C */
   Eurydice_dst_ref_shared_42
   lvalue =
-    array_to_subslice_shared_7d(&foos,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = (size_t)2U }));
-  EURYDICE_ASSERT(!(traits_to_int_db(&lvalue) != 2U), "assert failure");
+    array_to_subslice_mono_shared_d1(&foos,
+      (KRML_CLITERAL(core_ops_range_Range__usize_){ .start = (size_t)0U, .end = (size_t)2U }));
+  EURYDICE_ASSERT(!(traits_to_int______3f(&lvalue) != 2U), "assert failure");
 }
 

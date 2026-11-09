@@ -45,6 +45,6 @@ void issue_460_main(void)
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue = 3U;
   const_uint32_t__x2 uu____0 = { .fst = &lvalue0, .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 

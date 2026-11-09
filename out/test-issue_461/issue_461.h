@@ -27,12 +27,6 @@ extern "C" {
 
 #define CORE_NUM__I16__MIN (~CORE_NUM__I16__MAX)
 
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
-
 int8_t issue_461_max8(void);
 
 int16_t issue_461_max16(void);

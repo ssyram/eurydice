@@ -15,18 +15,6 @@
 extern "C" {
 #endif
 
-/**
-A monomorphic instance of core.ops.range.Range
-with types size_t
-
-*/
-typedef struct core_ops_range_Range_87_s
-{
-  size_t start;
-  size_t end;
-}
-core_ops_range_Range_87;
-
 #define traits_Foo_Foo1 0
 #define traits_Foo_Foo2 1
 
@@ -52,15 +40,22 @@ with const generics
 */
 typedef struct Eurydice_arr_0e_s { traits_Foo data[2U]; } Eurydice_arr_0e;
 
+typedef struct core_ops_range_Range__usize__s
+{
+  size_t start;
+  size_t end;
+}
+core_ops_range_Range__usize_;
+
 /**
 This function found in impl {impl traits::ToInt for traits::Foo}
 */
 uint32_t traits_to_int_62(const traits_Foo *self);
 
 /**
-This function found in impl {impl traits::ToInt for &'_0 [traits::Foo]}
+This function found in impl {impl traits::ToInt for &'_ [traits::Foo]}
 */
-uint32_t traits_to_int_db(const Eurydice_dst_ref_shared_42 *self);
+uint32_t traits_to_int______3f(const Eurydice_dst_ref_shared_42 *self);
 
 void traits_main(void);
 

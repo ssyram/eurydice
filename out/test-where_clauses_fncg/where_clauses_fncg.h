@@ -19,22 +19,6 @@ extern "C" {
 A monomorphic instance of Eurydice.arr
 with types Eurydice_array_u8x4
 with const generics
-- $8size_t
-*/
-typedef struct Eurydice_arr_07_s { Eurydice_array_u8x4 data[8U]; } Eurydice_arr_07;
-
-/**
-A monomorphic instance of Eurydice.arr
-with types Eurydice_array_u8x8
-with const generics
-- $4size_t
-*/
-typedef struct Eurydice_arr_34_s { Eurydice_array_u8x8 data[4U]; } Eurydice_arr_34;
-
-/**
-A monomorphic instance of Eurydice.arr
-with types Eurydice_array_u8x4
-with const generics
 - $12size_t
 */
 typedef struct Eurydice_arr_40_s { Eurydice_array_u8x4 data[12U]; } Eurydice_arr_40;
@@ -55,67 +39,42 @@ with const generics
 */
 typedef struct Eurydice_arr_11_s { Eurydice_arr_a3 data[4U]; } Eurydice_arr_11;
 
-extern uint8_t core_clone_impls__impl_core__clone__Clone_for_u8__clone(const uint8_t *x0);
-
-static inline uint64_t
-core_convert_num__impl_core__convert__From_u8__for_u64__from(uint8_t x0);
-
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
-
 /**
-This function found in impl {impl where_clauses_fncg::Foo<K> for u64}
-*/
-/**
-A monomorphic instance of where_clauses_fncg.bar_16
+A monomorphic instance of Eurydice.arr
+with types Eurydice_array_u8x4
 with const generics
-- K= 8
-- L= 4
+- $8size_t
 */
-uint64_t where_clauses_fncg_bar_16_f4(Eurydice_arr_07 x, Eurydice_arr_34 _);
+typedef struct Eurydice_arr_07_s { Eurydice_array_u8x4 data[8U]; } Eurydice_arr_07;
 
 /**
-This function found in impl {impl where_clauses_fncg::Foo<K> for u64}
-*/
-/**
-A monomorphic instance of where_clauses_fncg.bar_16
+A monomorphic instance of Eurydice.arr
+with types Eurydice_array_u8x8
 with const generics
-- K= 12
-- L= 4
+- $4size_t
 */
-uint64_t where_clauses_fncg_bar_16_9e(Eurydice_arr_40 x, Eurydice_arr_11 _);
+typedef struct Eurydice_arr_34_s { Eurydice_array_u8x8 data[4U]; } Eurydice_arr_34;
 
 /**
-A monomorphic instance of where_clauses_fncg.f
-with types uint64_t
-with const generics
-- K= 6
-- L= 8
-- M= 10
+This function found in impl {impl where_clauses_fncg::Foo<8 : usize> for u64}
 */
-uint64_t where_clauses_fncg_f_d3(void);
+uint64_t
+where_clauses_fncg_bar__8___usize__4___usize__4c(Eurydice_arr_07 x, Eurydice_arr_34 _);
+
+/**
+This function found in impl {impl where_clauses_fncg::Foo<12 : usize> for u64}
+*/
+uint64_t
+where_clauses_fncg_bar__12___usize__4___usize__fe(Eurydice_arr_40 x, Eurydice_arr_11 _);
+
+uint64_t where_clauses_fncg_f__u64__6___usize__8___usize__10___usize_(void);
 
 /**
 This function found in impl {impl where_clauses_fncg::UseFoo for ()}
 */
-/**
-A monomorphic instance of where_clauses_fncg.method_foo_4a
-with types uint64_t
-with const generics
-- K= 12
-*/
-uint64_t where_clauses_fncg_method_foo_4a_50(void);
+uint64_t where_clauses_fncg_method_foo__u64__12___usize__4a(void);
 
-/**
-A monomorphic instance of where_clauses_fncg.g
-with types ()
-with const generics
-
-*/
-uint64_t where_clauses_fncg_g_92(void);
+uint64_t where_clauses_fncg_g_____(void);
 
 void where_clauses_fncg_main(void);
 

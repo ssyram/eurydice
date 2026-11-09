@@ -31,25 +31,14 @@ with const generics
 */
 typedef struct Eurydice_arr_ac_s { Eurydice_arr_a0 data[4U]; } Eurydice_arr_ac;
 
-extern uint32_t core_clone_impls__impl_core__clone__Clone_for_u32__clone(const uint32_t *x0);
-
-extern bool
-core_cmp_impls__impl_core__cmp__PartialEq_u32__for_u32__ne(
-  const uint32_t *x0,
-  const uint32_t *x1
+/**
+This function found in impl {impl core::array::equality::SpecArrayEq<[u32; 2 : usize], 4 : usize> for [u32; 2 : usize]}
+*/
+bool
+core_array_equality_spec_eq___u32__2___usize____u32__2___usize___4___usize__e7(
+  const Eurydice_arr_ac *a,
+  const Eurydice_arr_ac *b
 );
-
-extern bool
-core_cmp_impls__impl_core__cmp__PartialEq_u32__for_u32__eq(
-  const uint32_t *x0,
-  const uint32_t *x1
-);
-
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
 
 bool array2d_f(Eurydice_arr_ac x);
 

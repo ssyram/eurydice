@@ -1586,10 +1586,10 @@ This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitCla
 */
 /**
 A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr uint8_t[[$10size_t]], core_array_TryFromSliceError
+with types Eurydice_arr uint8_t[[$10size_t]], uint8_t
 
 */
-Eurydice_arr_6d core_result_unwrap_37_63(core_result_Result_80 self)
+Eurydice_arr_6d core_result_unwrap_37_f2(core_result_Result_2a self)
 {
   if (self.tag == core_result_Ok)
   {
@@ -1607,10 +1607,10 @@ This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitCla
 */
 /**
 A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr uint8_t[[$24size_t]], core_array_TryFromSliceError
+with types Eurydice_arr uint8_t[[$24size_t]], uint8_t
 
 */
-Eurydice_arr_94 core_result_unwrap_37_78(core_result_Result_57 self)
+Eurydice_arr_94 core_result_unwrap_37_2b(core_result_Result_62 self)
 {
   if (self.tag == core_result_Ok)
   {
@@ -1628,10 +1628,10 @@ This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitCla
 */
 /**
 A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr uint8_t[[$20size_t]], core_array_TryFromSliceError
+with types Eurydice_arr uint8_t[[$20size_t]], uint8_t
 
 */
-Eurydice_arr_fc core_result_unwrap_37_7d(core_result_Result_83 self)
+Eurydice_arr_fc core_result_unwrap_37_ed(core_result_Result_8e self)
 {
   if (self.tag == core_result_Ok)
   {
@@ -1649,10 +1649,10 @@ This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitCla
 */
 /**
 A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr int16_t[[$16size_t]], core_array_TryFromSliceError
+with types Eurydice_arr int16_t[[$16size_t]], uint8_t
 
 */
-Eurydice_arr_d6 core_result_unwrap_37_d3(core_result_Result_ec self)
+Eurydice_arr_d6 core_result_unwrap_37_d2(core_result_Result_1b self)
 {
   if (self.tag == core_result_Ok)
   {
@@ -1670,10 +1670,10 @@ This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitCla
 */
 /**
 A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr uint8_t[[$32size_t]], core_array_TryFromSliceError
+with types Eurydice_arr uint8_t[[$32size_t]], uint8_t
 
 */
-Eurydice_arr_ec core_result_unwrap_37_39(core_result_Result_07 self)
+Eurydice_arr_ec core_result_unwrap_37_95(core_result_Result_d7 self)
 {
   if (self.tag == core_result_Ok)
   {
@@ -1691,10 +1691,10 @@ This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitCla
 */
 /**
 A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr uint8_t[[$8size_t]], core_array_TryFromSliceError
+with types Eurydice_arr uint8_t[[$8size_t]], uint8_t
 
 */
-Eurydice_array_u8x8 core_result_unwrap_37_e0(core_result_Result_8e self)
+Eurydice_array_u8x8 core_result_unwrap_37_37(core_result_Result_1f self)
 {
   if (self.tag == core_result_Ok)
   {
@@ -2326,10 +2326,14 @@ with const generics
 Eurydice_arr_14 libcrux_ml_kem_utils_into_padded_array_49(Eurydice_borrow_slice_u8 slice)
 {
   Eurydice_arr_14 out = { .data = { 0U } };
-  Eurydice_slice_copy(array_to_subslice_mut_d418(&out,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })),
-    slice,
-    uint8_t);
+  Eurydice_arr_14 *uu____0 = &out;
+  memcpy(array_to_subslice_mut_d418(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).ptr
+    + (size_t)0U,
+    slice.ptr + (size_t)0U,
+    array_to_subslice_mut_d418(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).meta
+    * sizeof (uint8_t));
   return out;
 }
 
@@ -2344,10 +2348,14 @@ with const generics
 Eurydice_arr_af libcrux_ml_kem_utils_into_padded_array_66(Eurydice_borrow_slice_u8 slice)
 {
   Eurydice_arr_af out = { .data = { 0U } };
-  Eurydice_slice_copy(array_to_subslice_mut_d414(&out,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })),
-    slice,
-    uint8_t);
+  Eurydice_arr_af *uu____0 = &out;
+  memcpy(array_to_subslice_mut_d414(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).ptr
+    + (size_t)0U,
+    slice.ptr + (size_t)0U,
+    array_to_subslice_mut_d414(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).meta
+    * sizeof (uint8_t));
   return out;
 }
 
@@ -2362,10 +2370,14 @@ with const generics
 Eurydice_arr_fa libcrux_ml_kem_utils_into_padded_array_29(Eurydice_borrow_slice_u8 slice)
 {
   Eurydice_arr_fa out = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d49(&out,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })),
-    slice,
-    uint8_t);
+  Eurydice_arr_fa *uu____0 = &out;
+  memcpy(Eurydice_array_to_subslice_mut_d49(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).ptr
+    + (size_t)0U,
+    slice.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d49(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).meta
+    * sizeof (uint8_t));
   return out;
 }
 
@@ -2380,10 +2392,14 @@ with const generics
 Eurydice_arr_31 libcrux_ml_kem_utils_into_padded_array_de(Eurydice_borrow_slice_u8 slice)
 {
   Eurydice_arr_31 out = { .data = { 0U } };
-  Eurydice_slice_copy(array_to_subslice_mut_d48(&out,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })),
-    slice,
-    uint8_t);
+  Eurydice_arr_31 *uu____0 = &out;
+  memcpy(array_to_subslice_mut_d48(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).ptr
+    + (size_t)0U,
+    slice.ptr + (size_t)0U,
+    array_to_subslice_mut_d48(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).meta
+    * sizeof (uint8_t));
   return out;
 }
 
@@ -2398,10 +2414,14 @@ with const generics
 Eurydice_arr_c7 libcrux_ml_kem_utils_into_padded_array_c9(Eurydice_borrow_slice_u8 slice)
 {
   Eurydice_arr_c7 out = { .data = { 0U } };
-  Eurydice_slice_copy(array_to_subslice_mut_d47(&out,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })),
-    slice,
-    uint8_t);
+  Eurydice_arr_c7 *uu____0 = &out;
+  memcpy(array_to_subslice_mut_d47(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).ptr
+    + (size_t)0U,
+    slice.ptr + (size_t)0U,
+    array_to_subslice_mut_d47(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).meta
+    * sizeof (uint8_t));
   return out;
 }
 
@@ -2416,10 +2436,14 @@ with const generics
 Eurydice_arr_03 libcrux_ml_kem_utils_into_padded_array_df(Eurydice_borrow_slice_u8 slice)
 {
   Eurydice_arr_03 out = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d46(&out,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })),
-    slice,
-    uint8_t);
+  Eurydice_arr_03 *uu____0 = &out;
+  memcpy(Eurydice_array_to_subslice_mut_d46(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).ptr
+    + (size_t)0U,
+    slice.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d46(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).meta
+    * sizeof (uint8_t));
   return out;
 }
 
@@ -2434,10 +2458,14 @@ with const generics
 Eurydice_arr_ec libcrux_ml_kem_utils_into_padded_array_ce(Eurydice_borrow_slice_u8 slice)
 {
   Eurydice_arr_ec out = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d44(&out,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })),
-    slice,
-    uint8_t);
+  Eurydice_arr_ec *uu____0 = &out;
+  memcpy(Eurydice_array_to_subslice_mut_d44(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).ptr
+    + (size_t)0U,
+    slice.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d44(uu____0,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = slice.meta })).meta
+    * sizeof (uint8_t));
   return out;
 }
 
@@ -2727,54 +2755,6 @@ libcrux_ml_kem_types_unpack_private_key_e0(Eurydice_borrow_slice_u8 private_key)
         .f3 = implicit_rejection_value
       }
     );
-}
-
-/**
- A reference to the raw byte slice.
-*/
-/**
-This function found in impl {libcrux_ml_kem::types::MlKemCiphertext<SIZE>}
-*/
-/**
-A monomorphic instance of libcrux_ml_kem.types.as_slice_a9
-with const generics
-- SIZE= 1088
-*/
-const Eurydice_arr_2b *libcrux_ml_kem_types_as_slice_a9_52(const Eurydice_arr_2b *self)
-{
-  return self;
-}
-
-/**
- A reference to the raw byte slice.
-*/
-/**
-This function found in impl {libcrux_ml_kem::types::MlKemCiphertext<SIZE>}
-*/
-/**
-A monomorphic instance of libcrux_ml_kem.types.as_slice_a9
-with const generics
-- SIZE= 768
-*/
-const Eurydice_arr_d2 *libcrux_ml_kem_types_as_slice_a9_80(const Eurydice_arr_d2 *self)
-{
-  return self;
-}
-
-/**
- A reference to the raw byte slice.
-*/
-/**
-This function found in impl {libcrux_ml_kem::types::MlKemCiphertext<SIZE>}
-*/
-/**
-A monomorphic instance of libcrux_ml_kem.types.as_slice_a9
-with const generics
-- SIZE= 1568
-*/
-const Eurydice_arr_d1 *libcrux_ml_kem_types_as_slice_a9_d9(const Eurydice_arr_d1 *self)
-{
-  return self;
 }
 
 /**

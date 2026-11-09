@@ -18,17 +18,7 @@ extern "C" {
 /**
 This function found in impl {impl core::cmp::PartialEq<u8> for u8}
 */
-bool core_cmp_impls_ne_a2(const uint8_t *self, const uint8_t *other);
-
-/**
-This function found in impl {impl core::cmp::PartialEq<u8> for u8}
-*/
 bool core_cmp_impls_eq_a2(const uint8_t *self, const uint8_t *other);
-
-/**
-This function found in impl {impl core::cmp::PartialEq<()> for ()}
-*/
-bool core_cmp_impls_ne_23(void *const *self, void *const *_other);
 
 /**
 This function found in impl {impl core::cmp::PartialEq<()> for ()}
@@ -36,97 +26,83 @@ This function found in impl {impl core::cmp::PartialEq<()> for ()}
 bool core_cmp_impls_eq_23(void *const *self, void *const *_other);
 
 /**
+This function found in impl {impl core::cmp::PartialEq<&'_ u8> for &'_ u8}
+*/
+bool
+core_cmp_impls_eq__________u8__u8__85(const uint8_t *const *self, const uint8_t *const *other);
+
+/**
+This function found in impl {impl core::cmp::PartialEq<&'_ ()> for &'_ ()}
+*/
+bool
+core_cmp_impls_eq__________________ef(void *const *const *self, void *const *const *other);
+
+/**
  Returns the argument unchanged.
 */
 /**
-This function found in impl {impl core::convert::From<T> for T}
+This function found in impl {impl core::convert::From<u8> for u8}
 */
-/**
-A monomorphic instance of core.convert.from_29
-with types uint8_t
-
-*/
-static KRML_MUSTINLINE uint8_t core_convert_from_29_90(uint8_t t)
+static KRML_MUSTINLINE uint8_t core_convert_from__u8__24(uint8_t t)
 {
   return t;
 }
 
-#define core_ops_control_flow_Continue 0
-#define core_ops_control_flow_Break 1
+#define core_result_Result_Ok 0
+#define core_result_Result_Err 1
 
-typedef uint8_t core_ops_control_flow_ControlFlow_20_tags;
+typedef uint8_t core_result_Result_____u8__tags;
 
-#define core_panicking_AssertKind_Eq 0
-#define core_panicking_AssertKind_Ne 1
-#define core_panicking_AssertKind_Match 2
-
-typedef uint8_t core_panicking_AssertKind;
-
-#define core_result_Ok 0
-#define core_result_Err 1
-
-typedef uint8_t core_result_Result_1d_tags;
-
-/**
-A monomorphic instance of core.result.Result
-with types (), uint8_t
-
-*/
-typedef struct core_result_Result_1d_s
+typedef struct core_result_Result_____u8__s
 {
-  core_result_Result_1d_tags tag;
+  core_result_Result_____u8__tags tag;
   uint8_t f0;
 }
-core_result_Result_1d;
+core_result_Result_____u8_;
 
-/**
-A monomorphic instance of core.ops.control_flow.ControlFlow
-with types core_result_Result_1d, ()
+#define core_ops_control_flow_ControlFlow_Continue 0
+#define core_ops_control_flow_ControlFlow_Break 1
 
-*/
-typedef struct core_ops_control_flow_ControlFlow_20_s
+typedef uint8_t core_ops_control_flow_ControlFlow__core__result__Result______u8_______tags;
+
+typedef struct core_ops_control_flow_ControlFlow__core__result__Result______u8_______s
 {
-  core_ops_control_flow_ControlFlow_20_tags tag;
-  core_result_Result_1d f0;
+  core_ops_control_flow_ControlFlow__core__result__Result______u8_______tags tag;
+  core_result_Result_____u8_ f0;
 }
-core_ops_control_flow_ControlFlow_20;
+core_ops_control_flow_ControlFlow__core__result__Result______u8______;
+
+typedef struct core_result_Result______u8__s
+{
+  core_result_Result_____u8__tags tag;
+  uint8_t f0;
+}
+core_result_Result______u8_;
 
 /**
-This function found in impl {impl core::cmp::PartialEq<core::result::Result<T, E>[@TraitClause0, @TraitClause1]> for core::result::Result<T, E>[@TraitClause0, @TraitClause1]}
-*/
-/**
-A monomorphic instance of core.result.eq_89
-with types (), uint8_t
-with const generics
-
+This function found in impl {impl core::cmp::PartialEq<core::result::Result::<(), u8>> for core::result::Result::<(), u8>}
 */
 bool
-core_result_eq_89_eb(const core_result_Result_1d *self, const core_result_Result_1d *other);
+core_result_eq______u8__92(
+  const core_result_Result______u8_ *self,
+  const core_result_Result______u8_ *other
+);
 
 /**
-This function found in impl {impl core::ops::try_trait::Try for core::result::Result<T, E>[@TraitClause0, @TraitClause1]}
+This function found in impl {impl core::ops::try_trait::Try for core::result::Result::<(), u8>}
 */
-/**
-A monomorphic instance of core.result.branch_fd
-with types (), uint8_t
-
-*/
-core_ops_control_flow_ControlFlow_20 core_result_branch_fd_e9(core_result_Result_1d self);
+core_ops_control_flow_ControlFlow__core__result__Result______u8______
+core_result_branch______u8__c4(core_result_Result______u8_ self);
 
 /**
-This function found in impl {impl core::ops::try_trait::FromResidual<core::result::Result<!, E>[{built_in impl core::marker::Sized for !}, @TraitClause1]> for core::result::Result<T, F>[@TraitClause0, @TraitClause2]}
+This function found in impl {impl core::ops::try_trait::FromResidual<core::result::Result::<!, u8>> for core::result::Result::<(), u8>}
 */
-/**
-A monomorphic instance of core.result.from_residual_2a
-with types (), uint8_t, uint8_t
-with const generics
+core_result_Result______u8_
+core_result_from_residual______u8__u8__06(core_result_Result_____u8_ residual);
 
-*/
-core_result_Result_1d core_result_from_residual_2a_7c(core_result_Result_1d residual);
+core_result_Result______u8_ issue_105_inner(void);
 
-core_result_Result_1d issue_105_inner(void);
-
-core_result_Result_1d issue_105_call_it(void);
+core_result_Result______u8_ issue_105_call_it(void);
 
 void issue_105_main(void);
 

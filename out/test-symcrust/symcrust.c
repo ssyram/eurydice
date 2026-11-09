@@ -24,12 +24,12 @@ static Eurydice_borrow_slice_u8 array_to_slice_shared_98(const Eurydice_array_u8
 }
 
 /**
-A monomorphic instance of Eurydice.slice_subslice_mut
-with types uint8_t, core_ops_range_Range size_t, Eurydice_derefed_slice uint8_t
+A monomorphic instance of Eurydice.slice_subslice_mono_mut
+with types uint8_t
 
 */
 static Eurydice_mut_borrow_slice_u8
-slice_subslice_mut_c8(Eurydice_mut_borrow_slice_u8 s, core_ops_range_Range_87 r)
+slice_subslice_mono_mut_90(Eurydice_mut_borrow_slice_u8 s, core_ops_range_Range__usize_ r)
 {
   return
     (
@@ -55,9 +55,8 @@ symcrust_SymCrustMlKemPolyElementCompressAndEncode(
     "assert failure");
   for (size_t i = (size_t)0U; i < (size_t)256U; i++)
   {
-    size_t i0 = i;
     uint32_t nBitsInCoefficient = nBitsPerCoefficient;
-    uint32_t coefficient = (uint32_t)coeffs->data[i0];
+    uint32_t coefficient = (uint32_t)coeffs->data[i];
     if (nBitsPerCoefficient < 12U)
     {
       uint64_t multiplication = (uint64_t)coefficient * SYMCRYPT_MLKEM_COMPRESS_MULCONSTANT;
@@ -80,16 +79,18 @@ symcrust_SymCrustMlKemPolyElementCompressAndEncode(
       {
         Eurydice_mut_borrow_slice_u8
         uu____0 =
-          slice_subslice_mut_c8(dst,
+          slice_subslice_mono_mut_90(dst,
             (
-              KRML_CLITERAL(core_ops_range_Range_87){
+              KRML_CLITERAL(core_ops_range_Range__usize_){
                 .start = cbDstWritten,
                 .end = cbDstWritten + (size_t)4U
               }
             ));
         /* original Rust expression is not an lvalue in C */
         Eurydice_array_u8x4 lvalue = core_num__u32__to_le_bytes(accumulator);
-        Eurydice_slice_copy(uu____0, array_to_slice_shared_98(&lvalue), uint8_t);
+        memcpy(uu____0.ptr + (size_t)0U,
+          array_to_slice_shared_98(&lvalue).ptr + (size_t)0U,
+          uu____0.meta * sizeof (uint8_t));
         cbDstWritten += (size_t)4U;
         accumulator = 0U;
         nBitsInAccumulator = 0U;

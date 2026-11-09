@@ -1035,108 +1035,108 @@ typedef struct Eurydice_arr_0b0_s { Eurydice_mut_borrow_slice_u8 data[4U]; } Eur
 #define core_result_Ok 0
 #define core_result_Err 1
 
-typedef uint8_t core_result_Result_80_tags;
+typedef uint8_t core_result_Result_2a_tags;
 
 /**
 A monomorphic instance of core.result.Result
-with types Eurydice_arr_6d, core_array_TryFromSliceError
+with types Eurydice_arr_6d, uint8_t
 
 */
-typedef struct core_result_Result_80_s
+typedef struct core_result_Result_2a_s
 {
-  core_result_Result_80_tags tag;
+  core_result_Result_2a_tags tag;
   union {
     Eurydice_arr_6d case_Ok;
-    core_array_TryFromSliceError case_Err;
+    uint8_t case_Err;
   }
   val;
 }
-core_result_Result_80;
+core_result_Result_2a;
 
 /**
 A monomorphic instance of core.result.Result
-with types Eurydice_arr_94, core_array_TryFromSliceError
+with types Eurydice_arr_94, uint8_t
 
 */
-typedef struct core_result_Result_57_s
+typedef struct core_result_Result_62_s
 {
-  core_result_Result_80_tags tag;
+  core_result_Result_2a_tags tag;
   union {
     Eurydice_arr_94 case_Ok;
-    core_array_TryFromSliceError case_Err;
+    uint8_t case_Err;
   }
   val;
 }
-core_result_Result_57;
+core_result_Result_62;
 
 /**
 A monomorphic instance of core.result.Result
-with types Eurydice_arr_fc, core_array_TryFromSliceError
-
-*/
-typedef struct core_result_Result_83_s
-{
-  core_result_Result_80_tags tag;
-  union {
-    Eurydice_arr_fc case_Ok;
-    core_array_TryFromSliceError case_Err;
-  }
-  val;
-}
-core_result_Result_83;
-
-/**
-A monomorphic instance of core.result.Result
-with types Eurydice_arr_d6, core_array_TryFromSliceError
-
-*/
-typedef struct core_result_Result_ec_s
-{
-  core_result_Result_80_tags tag;
-  union {
-    Eurydice_arr_d6 case_Ok;
-    core_array_TryFromSliceError case_Err;
-  }
-  val;
-}
-core_result_Result_ec;
-
-/**
-A monomorphic instance of core.result.Result
-with types Eurydice_arr_ec, core_array_TryFromSliceError
-
-*/
-typedef struct core_result_Result_07_s
-{
-  core_result_Result_80_tags tag;
-  union {
-    Eurydice_arr_ec case_Ok;
-    core_array_TryFromSliceError case_Err;
-  }
-  val;
-}
-core_result_Result_07;
-
-/**
-A monomorphic instance of core.result.Result
-with types Eurydice_array_u8x8, core_array_TryFromSliceError
+with types Eurydice_arr_fc, uint8_t
 
 */
 typedef struct core_result_Result_8e_s
 {
-  core_result_Result_80_tags tag;
+  core_result_Result_2a_tags tag;
   union {
-    Eurydice_array_u8x8 case_Ok;
-    core_array_TryFromSliceError case_Err;
+    Eurydice_arr_fc case_Ok;
+    uint8_t case_Err;
   }
   val;
 }
 core_result_Result_8e;
 
+/**
+A monomorphic instance of core.result.Result
+with types Eurydice_arr_d6, uint8_t
+
+*/
+typedef struct core_result_Result_1b_s
+{
+  core_result_Result_2a_tags tag;
+  union {
+    Eurydice_arr_d6 case_Ok;
+    uint8_t case_Err;
+  }
+  val;
+}
+core_result_Result_1b;
+
+/**
+A monomorphic instance of core.result.Result
+with types Eurydice_arr_ec, uint8_t
+
+*/
+typedef struct core_result_Result_d7_s
+{
+  core_result_Result_2a_tags tag;
+  union {
+    Eurydice_arr_ec case_Ok;
+    uint8_t case_Err;
+  }
+  val;
+}
+core_result_Result_d7;
+
+/**
+A monomorphic instance of core.result.Result
+with types Eurydice_array_u8x8, uint8_t
+
+*/
+typedef struct core_result_Result_1f_s
+{
+  core_result_Result_2a_tags tag;
+  union {
+    Eurydice_array_u8x8 case_Ok;
+    uint8_t case_Err;
+  }
+  val;
+}
+core_result_Result_1f;
+
 #define core_option_None 0
 #define core_option_Some 1
 
-typedef uint8_t core_option_Option_87_tags;
+typedef uint8_t core_option_Option_7e_tags;
 
 /**
 A monomorphic instance of core.option.Option
@@ -1145,7 +1145,7 @@ with types size_t
 */
 typedef struct core_option_Option_87_s
 {
-  core_option_Option_87_tags tag;
+  core_option_Option_7e_tags tag;
   size_t f0;
 }
 core_option_Option_87;
@@ -1163,60 +1163,60 @@ This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitCla
 */
 /**
 A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr uint8_t[[$10size_t]], core_array_TryFromSliceError
+with types Eurydice_arr uint8_t[[$10size_t]], uint8_t
 
 */
-Eurydice_arr_6d core_result_unwrap_37_63(core_result_Result_80 self);
-
-/**
-This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitClause1]}
-*/
-/**
-A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr uint8_t[[$24size_t]], core_array_TryFromSliceError
-
-*/
-Eurydice_arr_94 core_result_unwrap_37_78(core_result_Result_57 self);
+Eurydice_arr_6d core_result_unwrap_37_f2(core_result_Result_2a self);
 
 /**
 This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitClause1]}
 */
 /**
 A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr uint8_t[[$20size_t]], core_array_TryFromSliceError
+with types Eurydice_arr uint8_t[[$24size_t]], uint8_t
 
 */
-Eurydice_arr_fc core_result_unwrap_37_7d(core_result_Result_83 self);
-
-/**
-This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitClause1]}
-*/
-/**
-A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr int16_t[[$16size_t]], core_array_TryFromSliceError
-
-*/
-Eurydice_arr_d6 core_result_unwrap_37_d3(core_result_Result_ec self);
+Eurydice_arr_94 core_result_unwrap_37_2b(core_result_Result_62 self);
 
 /**
 This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitClause1]}
 */
 /**
 A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr uint8_t[[$32size_t]], core_array_TryFromSliceError
+with types Eurydice_arr uint8_t[[$20size_t]], uint8_t
 
 */
-Eurydice_arr_ec core_result_unwrap_37_39(core_result_Result_07 self);
+Eurydice_arr_fc core_result_unwrap_37_ed(core_result_Result_8e self);
 
 /**
 This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitClause1]}
 */
 /**
 A monomorphic instance of core.result.unwrap_37
-with types Eurydice_arr uint8_t[[$8size_t]], core_array_TryFromSliceError
+with types Eurydice_arr int16_t[[$16size_t]], uint8_t
 
 */
-Eurydice_array_u8x8 core_result_unwrap_37_e0(core_result_Result_8e self);
+Eurydice_arr_d6 core_result_unwrap_37_d2(core_result_Result_1b self);
+
+/**
+This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitClause1]}
+*/
+/**
+A monomorphic instance of core.result.unwrap_37
+with types Eurydice_arr uint8_t[[$32size_t]], uint8_t
+
+*/
+Eurydice_arr_ec core_result_unwrap_37_95(core_result_Result_d7 self);
+
+/**
+This function found in impl {core::result::Result<T, E>[@TraitClause0, @TraitClause1]}
+*/
+/**
+A monomorphic instance of core.result.unwrap_37
+with types Eurydice_arr uint8_t[[$8size_t]], uint8_t
+
+*/
+Eurydice_array_u8x8 core_result_unwrap_37_37(core_result_Result_1f self);
 
 /**
 This function found in impl {impl libcrux_secrets::traits::ClassifyRef<&'a [T]> for &'a [T]}
@@ -1733,45 +1733,6 @@ with const generics
 */
 Eurydice_mut_borrow_slice_u8_x4
 libcrux_ml_kem_types_unpack_private_key_e0(Eurydice_mut_borrow_slice_u8 private_key);
-
-/**
- A reference to the raw byte slice.
-*/
-/**
-This function found in impl {libcrux_ml_kem::types::MlKemCiphertext<SIZE>}
-*/
-/**
-A monomorphic instance of libcrux_ml_kem.types.as_slice_a9
-with const generics
-- SIZE= 1088
-*/
-Eurydice_arr_2b *libcrux_ml_kem_types_as_slice_a9_52(Eurydice_arr_2b *self);
-
-/**
- A reference to the raw byte slice.
-*/
-/**
-This function found in impl {libcrux_ml_kem::types::MlKemCiphertext<SIZE>}
-*/
-/**
-A monomorphic instance of libcrux_ml_kem.types.as_slice_a9
-with const generics
-- SIZE= 768
-*/
-Eurydice_arr_d2 *libcrux_ml_kem_types_as_slice_a9_80(Eurydice_arr_d2 *self);
-
-/**
- A reference to the raw byte slice.
-*/
-/**
-This function found in impl {libcrux_ml_kem::types::MlKemCiphertext<SIZE>}
-*/
-/**
-A monomorphic instance of libcrux_ml_kem.types.as_slice_a9
-with const generics
-- SIZE= 1568
-*/
-Eurydice_arr_d1 *libcrux_ml_kem_types_as_slice_a9_d9(Eurydice_arr_d1 *self);
 
 /**
 This function found in impl {impl core::convert::AsRef<[u8]> for libcrux_ml_kem::types::MlKemCiphertext<SIZE>}

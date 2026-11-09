@@ -31,158 +31,112 @@ const_uint32_t__x2;
 /**
 This function found in impl {impl where_clauses_simple::Ops<1 : usize> for u64}
 */
-uint64_t where_clauses_simple_of_u16_cc(uint16_t x)
-{
-  return (uint64_t)(uint32_t)x;
-}
-
-/**
-This function found in impl {impl where_clauses_simple::Ops<1 : usize> for u64}
-*/
 uint64_t where_clauses_simple_add_cc(Eurydice_arr_96 x, uint64_t y)
 {
   return (uint64_t)(uint32_t)x.data[0U] + y;
 }
 
 /**
-This function found in impl {impl where_clauses_simple::Ops<K> for usize}
+This function found in impl {impl where_clauses_simple::Ops<1 : usize> for u64}
 */
-/**
-A monomorphic instance of where_clauses_simple.of_u16_2c
-with const generics
-- K= 3
-*/
-size_t where_clauses_simple_of_u16_2c_78(uint16_t x)
+uint64_t where_clauses_simple_of_u16_cc(uint16_t x)
 {
-  return (size_t)(uint32_t)x;
+  return (uint64_t)(uint32_t)x;
 }
 
 /**
-This function found in impl {impl where_clauses_simple::Ops<K> for usize}
+This function found in impl {impl where_clauses_simple::Ops<1 : usize> for usize}
 */
-/**
-A monomorphic instance of where_clauses_simple.of_u16_2c
-with const generics
-- K= 1
-*/
-size_t where_clauses_simple_of_u16_2c_6c(uint16_t x)
-{
-  return (size_t)(uint32_t)x;
-}
-
-/**
-This function found in impl {impl where_clauses_simple::Ops<K> for usize}
-*/
-/**
-A monomorphic instance of where_clauses_simple.add_2c
-with const generics
-- K= 3
-*/
-size_t where_clauses_simple_add_2c_78(Eurydice_arr_dc x, size_t y)
-{
-  return (size_t)(uint32_t)x.data[0U] + y + (size_t)3U;
-}
-
-/**
-This function found in impl {impl where_clauses_simple::Ops<K> for usize}
-*/
-/**
-A monomorphic instance of where_clauses_simple.add_2c
-with const generics
-- K= 1
-*/
-size_t where_clauses_simple_add_2c_6c(Eurydice_arr_96 x, size_t y)
+size_t where_clauses_simple_add__1___usize__47(Eurydice_arr_96 x, size_t y)
 {
   return (size_t)(uint32_t)x.data[0U] + y + (size_t)1U;
 }
 
 /**
-A monomorphic instance of where_clauses_simple.fn_k
-with types uint64_t
-with const generics
-- K= 1
+This function found in impl {impl where_clauses_simple::Ops<3 : usize> for usize}
 */
-uint64_t where_clauses_simple_fn_k_1c(void)
+size_t where_clauses_simple_add__3___usize__47(Eurydice_arr_dc x, size_t y)
+{
+  return (size_t)(uint32_t)x.data[0U] + y + (size_t)3U;
+}
+
+/**
+This function found in impl {impl where_clauses_simple::Ops<1 : usize> for usize}
+*/
+size_t where_clauses_simple_of_u16__1___usize__47(uint16_t x)
+{
+  return (size_t)(uint32_t)x;
+}
+
+/**
+This function found in impl {impl where_clauses_simple::Ops<3 : usize> for usize}
+*/
+size_t where_clauses_simple_of_u16__3___usize__47(uint16_t x)
+{
+  return (size_t)(uint32_t)x;
+}
+
+size_t where_clauses_simple_fn_k__usize__3___usize_(void)
+{
+  size_t x = where_clauses_simple_of_u16__3___usize__47(0U);
+  return
+    where_clauses_simple_add__3___usize__47((KRML_CLITERAL(Eurydice_arr_dc){ .data = { 0U } }),
+      x);
+}
+
+uint64_t where_clauses_simple_fn_k__u64__1___usize_(void)
 {
   uint64_t x = where_clauses_simple_of_u16_cc(0U);
   return where_clauses_simple_add_cc((KRML_CLITERAL(Eurydice_arr_96){ .data = { 0U } }), x);
 }
 
-/**
-A monomorphic instance of where_clauses_simple.fn_k
-with types size_t
-with const generics
-- K= 3
-*/
-size_t where_clauses_simple_fn_k_2d(void)
+size_t where_clauses_simple_fn_1__usize_(void)
 {
-  size_t x = where_clauses_simple_of_u16_2c_78(0U);
-  return where_clauses_simple_add_2c_78((KRML_CLITERAL(Eurydice_arr_dc){ .data = { 0U } }), x);
+  size_t x = where_clauses_simple_of_u16__1___usize__47(0U);
+  return
+    where_clauses_simple_add__1___usize__47((KRML_CLITERAL(Eurydice_arr_96){ .data = { 0U } }),
+      x);
 }
 
-/**
-A monomorphic instance of where_clauses_simple.fn_1
-with types uint64_t
-with const generics
-
-*/
-uint64_t where_clauses_simple_fn_1_fd(void)
+uint64_t where_clauses_simple_fn_1__u64_(void)
 {
   uint64_t x = where_clauses_simple_of_u16_cc(0U);
   return where_clauses_simple_add_cc((KRML_CLITERAL(Eurydice_arr_96){ .data = { 0U } }), x);
-}
-
-/**
-A monomorphic instance of where_clauses_simple.fn_1
-with types size_t
-with const generics
-
-*/
-size_t where_clauses_simple_fn_1_4d(void)
-{
-  size_t x = where_clauses_simple_of_u16_2c_6c(0U);
-  return where_clauses_simple_add_2c_6c((KRML_CLITERAL(Eurydice_arr_96){ .data = { 0U } }), x);
 }
 
 void where_clauses_simple_k_calls_k(void)
 {
-  size_t r = where_clauses_simple_fn_k_2d();
+  size_t r = where_clauses_simple_fn_k__usize__3___usize_();
   size_t r_expected = (size_t)3U;
   const_size_t__x2 uu____0 = { .fst = &r, .snd = &r_expected };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
 void where_clauses_simple_k_calls_one(void)
 {
-  uint64_t r = where_clauses_simple_fn_k_1c();
+  uint64_t r = where_clauses_simple_fn_k__u64__1___usize_();
   uint64_t r_expected = 0ULL;
   const_uint64_t__x2 uu____0 = { .fst = &r, .snd = &r_expected };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
 void where_clauses_simple_one_calls_k(void)
 {
-  size_t r = where_clauses_simple_fn_1_4d();
+  size_t r = where_clauses_simple_fn_1__usize_();
   size_t r_expected = (size_t)1U;
   const_size_t__x2 uu____0 = { .fst = &r, .snd = &r_expected };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
 void where_clauses_simple_one_calls_one(void)
 {
-  uint64_t r = where_clauses_simple_fn_1_fd();
+  uint64_t r = where_clauses_simple_fn_1__u64_();
   uint64_t r_expected = 0ULL;
   const_uint64_t__x2 uu____0 = { .fst = &r, .snd = &r_expected };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
-/**
-A monomorphic instance of where_clauses_simple.double
-with types uint64_t, size_t
-with const generics
-
-*/
-tuple_3d where_clauses_simple_double_5d(uint64_t x, size_t y)
+tuple_3d where_clauses_simple_double__u64__usize_(uint64_t x, size_t y)
 {
   uint64_t
   uu____0 = where_clauses_simple_add_cc((KRML_CLITERAL(Eurydice_arr_96){ .data = { 0U } }), x);
@@ -190,21 +144,20 @@ tuple_3d where_clauses_simple_double_5d(uint64_t x, size_t y)
     (
       KRML_CLITERAL(tuple_3d){
         .fst = uu____0,
-        .snd = where_clauses_simple_add_2c_6c((KRML_CLITERAL(Eurydice_arr_96){ .data = { 0U } }), y)
+        .snd = where_clauses_simple_add__1___usize__47((
+            KRML_CLITERAL(Eurydice_arr_96){ .data = { 0U } }
+          ),
+          y)
       }
     );
 }
 
-/**
-A monomorphic instance of where_clauses_simple.double_k
-with types size_t, uint64_t
-with const generics
-- K= 3
-*/
-tuple_7d where_clauses_simple_double_k_1f(size_t x, uint64_t y)
+tuple_7d where_clauses_simple_double_k__usize__u64__3___usize_(size_t x, uint64_t y)
 {
   size_t
-  uu____0 = where_clauses_simple_add_2c_78((KRML_CLITERAL(Eurydice_arr_dc){ .data = { 0U } }), x);
+  uu____0 =
+    where_clauses_simple_add__3___usize__47((KRML_CLITERAL(Eurydice_arr_dc){ .data = { 0U } }),
+      x);
   return
     (
       KRML_CLITERAL(tuple_7d){
@@ -215,22 +168,16 @@ tuple_7d where_clauses_simple_double_k_1f(size_t x, uint64_t y)
 }
 
 /**
-This function found in impl {impl where_clauses_simple::ReadValue<'a> for u32}
+This function found in impl {impl where_clauses_simple::ReadValue<'_> for u32}
 */
-uint32_t where_clauses_simple_read_45(const uint32_t *self)
+uint32_t where_clauses_simple_read______51(const uint32_t *self)
 {
   return *self;
 }
 
-/**
-A monomorphic instance of where_clauses_simple.read
-with types uint32_t
-with const generics
-
-*/
-uint32_t where_clauses_simple_read_74(const uint32_t *value)
+uint32_t where_clauses_simple_read__u32_(const uint32_t *value)
 {
-  return where_clauses_simple_read_45(value);
+  return where_clauses_simple_read______51(value);
 }
 
 void where_clauses_simple_main(void)
@@ -239,27 +186,27 @@ void where_clauses_simple_main(void)
   where_clauses_simple_k_calls_one();
   where_clauses_simple_one_calls_k();
   where_clauses_simple_one_calls_one();
-  tuple_3d x = where_clauses_simple_double_5d(1ULL, (size_t)1U);
-  tuple_7d y = where_clauses_simple_double_k_1f((size_t)1U, 1ULL);
+  tuple_3d x = where_clauses_simple_double__u64__usize_(1ULL, (size_t)1U);
+  tuple_7d y = where_clauses_simple_double_k__usize__u64__3___usize_((size_t)1U, 1ULL);
   uint64_t x_0 = 1ULL;
   size_t x_1 = (size_t)2U;
   const_uint64_t__x2 uu____0 = { .fst = &x.fst, .snd = &x_0 };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
   const_size_t__x2 uu____1 = { .fst = &x.snd, .snd = &x_1 };
-  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "panic!");
+  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "assertion failed");
   size_t y_0 = (size_t)4U;
   uint64_t y_1 = 1ULL;
   const_size_t__x2 uu____2 = { .fst = &y.fst, .snd = &y_0 };
-  EURYDICE_ASSERT(*uu____2.fst == *uu____2.snd, "panic!");
+  EURYDICE_ASSERT(*uu____2.fst == *uu____2.snd, "assertion failed");
   const_uint64_t__x2 uu____3 = { .fst = &y.snd, .snd = &y_1 };
-  EURYDICE_ASSERT(*uu____3.fst == *uu____3.snd, "panic!");
+  EURYDICE_ASSERT(*uu____3.fst == *uu____3.snd, "assertion failed");
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue0 = 7U;
   /* original Rust expression is not an lvalue in C */
-  uint32_t lvalue1 = where_clauses_simple_read_74(&lvalue0);
+  uint32_t lvalue1 = where_clauses_simple_read__u32_(&lvalue0);
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue = 7U;
   const_uint32_t__x2 uu____4 = { .fst = &lvalue1, .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____4.fst == *uu____4.snd, "panic!");
+  EURYDICE_ASSERT(*uu____4.fst == *uu____4.snd, "assertion failed");
 }
 

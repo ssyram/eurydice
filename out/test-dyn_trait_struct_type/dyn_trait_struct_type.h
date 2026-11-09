@@ -15,29 +15,23 @@
 extern "C" {
 #endif
 
-typedef struct core_marker_MetaSized_vtable_s core_marker_MetaSized_vtable;
-
-/**
-A monomorphic instance of Eurydice.dst_ref_mut
-with types Eurydice_c_void_t,  core_marker_MetaSized_vtable*
-
-*/
-typedef struct Eurydice_dst_ref_mut_90_s
-{
-  Eurydice_c_void_t *ptr;
-  core_marker_MetaSized_vtable *meta;
-}
-Eurydice_dst_ref_mut_90;
-
 typedef struct core_marker_MetaSized_vtable_s
 {
   size_t size;
   size_t align;
-  void (*drop)(Eurydice_dst_ref_mut_90 x0);
+  void *const *drop;
 }
 core_marker_MetaSized_vtable;
 
-typedef struct dyn_trait_struct_type_Trait_vtable_s dyn_trait_struct_type_Trait_vtable;
+typedef struct dyn_trait_struct_type_Trait_vtable_s
+{
+  size_t size;
+  size_t align;
+  void *const *drop;
+  void *const *method_method;
+  const core_marker_MetaSized_vtable *super_trait_0;
+}
+dyn_trait_struct_type_Trait_vtable;
 
 /**
 A monomorphic instance of Eurydice.dst_ref_shared
@@ -50,28 +44,6 @@ typedef struct Eurydice_dst_ref_shared_d6_s
   dyn_trait_struct_type_Trait_vtable *meta;
 }
 Eurydice_dst_ref_shared_d6;
-
-/**
-A monomorphic instance of Eurydice.dst_ref_mut
-with types Eurydice_c_void_t,  dyn_trait_struct_type_Trait_vtable*
-
-*/
-typedef struct Eurydice_dst_ref_mut_d6_s
-{
-  Eurydice_c_void_t *ptr;
-  dyn_trait_struct_type_Trait_vtable *meta;
-}
-Eurydice_dst_ref_mut_d6;
-
-typedef struct dyn_trait_struct_type_Trait_vtable_s
-{
-  size_t size;
-  size_t align;
-  void (*drop)(Eurydice_dst_ref_mut_d6 x0);
-  void (*method_method)(Eurydice_dst_ref_shared_d6 x0);
-  const core_marker_MetaSized_vtable *super_trait_0;
-}
-dyn_trait_struct_type_Trait_vtable;
 
 void dyn_trait_struct_type_use_trait(Eurydice_dst_ref_shared_d6 t);
 

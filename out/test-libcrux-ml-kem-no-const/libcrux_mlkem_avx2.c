@@ -983,8 +983,8 @@ libcrux_ml_kem_vector_avx2_serialize_serialize_12(__m256i vector)
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = (size_t)24U })).ptr,
     (size_t)24U * sizeof (uint8_t));
   return
-    core_result_unwrap_37_78((
-        KRML_CLITERAL(core_result_Result_57){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+    core_result_unwrap_37_2b((
+        KRML_CLITERAL(core_result_Result_62){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
       ));
 }
 
@@ -1179,8 +1179,8 @@ libcrux_ml_kem_vector_avx2_serialize_serialize_10(__m256i vector)
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = (size_t)20U })).ptr,
     (size_t)20U * sizeof (uint8_t));
   return
-    core_result_unwrap_37_7d((
-        KRML_CLITERAL(core_result_Result_83){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+    core_result_unwrap_37_ed((
+        KRML_CLITERAL(core_result_Result_8e){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
       ));
 }
 
@@ -1336,8 +1336,8 @@ libcrux_ml_kem_vector_avx2_serialize_serialize_5(__m256i vector)
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = (size_t)10U })).ptr,
     (size_t)10U * sizeof (uint8_t));
   return
-    core_result_unwrap_37_63((
-        KRML_CLITERAL(core_result_Result_80){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+    core_result_unwrap_37_f2((
+        KRML_CLITERAL(core_result_Result_2a){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
       ));
 }
 
@@ -1493,8 +1493,8 @@ libcrux_ml_kem_vector_avx2_serialize_serialize_4(__m256i vector)
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = (size_t)8U })).ptr,
     (size_t)8U * sizeof (uint8_t));
   return
-    core_result_unwrap_37_e0((
-        KRML_CLITERAL(core_result_Result_8e){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+    core_result_unwrap_37_37((
+        KRML_CLITERAL(core_result_Result_1f){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
       ));
 }
 
@@ -2681,15 +2681,6 @@ libcrux_ml_kem_vector_avx2_to_bytes(__m256i x, Eurydice_mut_borrow_slice_u8 byte
     x);
 }
 
-/**
-This function found in impl {impl libcrux_ml_kem::vector::traits::Operations for libcrux_ml_kem::vector::avx2::SIMD256Vector}
-*/
-KRML_MUSTINLINE void
-libcrux_ml_kem_vector_avx2_to_bytes_14(__m256i x, Eurydice_mut_borrow_slice_u8 bytes)
-{
-  libcrux_ml_kem_vector_avx2_to_bytes(x, bytes);
-}
-
 KRML_MUSTINLINE __m256i
 libcrux_ml_kem_vector_avx2_from_bytes(Eurydice_mut_borrow_slice_u8 array)
 {
@@ -2698,28 +2689,11 @@ libcrux_ml_kem_vector_avx2_from_bytes(Eurydice_mut_borrow_slice_u8 array)
         (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = (size_t)32U })));
 }
 
-/**
-This function found in impl {impl libcrux_ml_kem::vector::traits::Operations for libcrux_ml_kem::vector::avx2::SIMD256Vector}
-*/
-KRML_MUSTINLINE __m256i
-libcrux_ml_kem_vector_avx2_from_bytes_14(Eurydice_mut_borrow_slice_u8 array)
-{
-  return libcrux_ml_kem_vector_avx2_from_bytes(array);
-}
-
 KRML_MUSTINLINE Eurydice_arr_d6 libcrux_ml_kem_vector_avx2_vec_to_i16_array(__m256i v)
 {
   Eurydice_arr_d6 output = { .data = { 0U } };
   mm256_storeu_si256_i16(Eurydice_array_to_slice_mut_8a(&output), v);
   return output;
-}
-
-/**
-This function found in impl {impl libcrux_ml_kem::vector::traits::Operations for libcrux_ml_kem::vector::avx2::SIMD256Vector}
-*/
-KRML_MUSTINLINE Eurydice_arr_d6 libcrux_ml_kem_vector_avx2_to_i16_array_14(__m256i x)
-{
-  return libcrux_ml_kem_vector_avx2_vec_to_i16_array(x);
 }
 
 KRML_MUSTINLINE __m256i
@@ -2751,14 +2725,6 @@ KRML_MUSTINLINE __m256i libcrux_ml_kem_vector_avx2_ZERO_14(void)
 }
 
 /**
-This function found in impl {impl core::clone::Clone for libcrux_ml_kem::vector::avx2::SIMD256Vector}
-*/
-inline __m256i libcrux_ml_kem_vector_avx2_clone_a4(__m256i *self)
-{
-  return *self;
-}
-
-/**
 This function found in impl {impl libcrux_ml_kem::variant::Variant for libcrux_ml_kem::variant::MlKem}
 */
 /**
@@ -2771,15 +2737,23 @@ static KRML_MUSTINLINE Eurydice_arr_c7
 cpa_keygen_seed_1e_e8(Eurydice_mut_borrow_slice_u8 key_generation_seed)
 {
   Eurydice_arr_fa seed = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d412(&seed,
+  memcpy(Eurydice_array_to_subslice_mut_d412(&seed,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
           .start = (size_t)0U,
           .end = LIBCRUX_ML_KEM_CONSTANTS_CPA_PKE_KEY_GENERATION_SEED_SIZE
         }
-      )),
-    key_generation_seed,
-    uint8_t);
+      )).ptr
+    + (size_t)0U,
+    key_generation_seed.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d412(&seed,
+      (
+        KRML_CLITERAL(core_ops_range_Range_87){
+          .start = (size_t)0U,
+          .end = LIBCRUX_ML_KEM_CONSTANTS_CPA_PKE_KEY_GENERATION_SEED_SIZE
+        }
+      )).meta
+    * sizeof (uint8_t));
   seed.data[LIBCRUX_ML_KEM_CONSTANTS_CPA_PKE_KEY_GENERATION_SEED_SIZE] = (uint8_t)(size_t)3U;
   return G_88_78(Eurydice_array_to_slice_mut_b5(&seed));
 }
@@ -2797,15 +2771,23 @@ static KRML_MUSTINLINE Eurydice_arr_c7
 cpa_keygen_seed_1e_b0(Eurydice_mut_borrow_slice_u8 key_generation_seed)
 {
   Eurydice_arr_fa seed = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d412(&seed,
+  memcpy(Eurydice_array_to_subslice_mut_d412(&seed,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
           .start = (size_t)0U,
           .end = LIBCRUX_ML_KEM_CONSTANTS_CPA_PKE_KEY_GENERATION_SEED_SIZE
         }
-      )),
-    key_generation_seed,
-    uint8_t);
+      )).ptr
+    + (size_t)0U,
+    key_generation_seed.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d412(&seed,
+      (
+        KRML_CLITERAL(core_ops_range_Range_87){
+          .start = (size_t)0U,
+          .end = LIBCRUX_ML_KEM_CONSTANTS_CPA_PKE_KEY_GENERATION_SEED_SIZE
+        }
+      )).meta
+    * sizeof (uint8_t));
   seed.data[LIBCRUX_ML_KEM_CONSTANTS_CPA_PKE_KEY_GENERATION_SEED_SIZE] = (uint8_t)(size_t)4U;
   return G_88_23(Eurydice_array_to_slice_mut_b5(&seed));
 }
@@ -2823,15 +2805,23 @@ static KRML_MUSTINLINE Eurydice_arr_c7
 cpa_keygen_seed_1e_94(Eurydice_mut_borrow_slice_u8 key_generation_seed)
 {
   Eurydice_arr_fa seed = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d412(&seed,
+  memcpy(Eurydice_array_to_subslice_mut_d412(&seed,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
           .start = (size_t)0U,
           .end = LIBCRUX_ML_KEM_CONSTANTS_CPA_PKE_KEY_GENERATION_SEED_SIZE
         }
-      )),
-    key_generation_seed,
-    uint8_t);
+      )).ptr
+    + (size_t)0U,
+    key_generation_seed.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d412(&seed,
+      (
+        KRML_CLITERAL(core_ops_range_Range_87){
+          .start = (size_t)0U,
+          .end = LIBCRUX_ML_KEM_CONSTANTS_CPA_PKE_KEY_GENERATION_SEED_SIZE
+        }
+      )).meta
+    * sizeof (uint8_t));
   seed.data[LIBCRUX_ML_KEM_CONSTANTS_CPA_PKE_KEY_GENERATION_SEED_SIZE] = (uint8_t)(size_t)2U;
   return G_88_af(Eurydice_array_to_slice_mut_b5(&seed));
 }
@@ -2849,7 +2839,9 @@ static KRML_MUSTINLINE Eurydice_arr_ec
 entropy_preprocess_1e_e8(Eurydice_mut_borrow_slice_u8 randomness)
 {
   Eurydice_arr_ec out = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&out), randomness, uint8_t);
+  memcpy(Eurydice_array_to_slice_mut_01(&out).ptr + (size_t)0U,
+    randomness.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&out).meta * sizeof (uint8_t));
   return out;
 }
 
@@ -2866,7 +2858,9 @@ static KRML_MUSTINLINE Eurydice_arr_ec
 entropy_preprocess_1e_b0(Eurydice_mut_borrow_slice_u8 randomness)
 {
   Eurydice_arr_ec out = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&out), randomness, uint8_t);
+  memcpy(Eurydice_array_to_slice_mut_01(&out).ptr + (size_t)0U,
+    randomness.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&out).meta * sizeof (uint8_t));
   return out;
 }
 
@@ -2883,7 +2877,9 @@ static KRML_MUSTINLINE Eurydice_arr_ec
 entropy_preprocess_1e_94(Eurydice_mut_borrow_slice_u8 randomness)
 {
   Eurydice_arr_ec out = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&out), randomness, uint8_t);
+  memcpy(Eurydice_array_to_slice_mut_01(&out).ptr + (size_t)0U,
+    randomness.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&out).meta * sizeof (uint8_t));
   return out;
 }
 
@@ -2900,7 +2896,9 @@ with const generics
 static KRML_MUSTINLINE Eurydice_arr_ec kdf_1e_a4(Eurydice_mut_borrow_slice_u8 shared_secret)
 {
   Eurydice_arr_ec out = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&out), shared_secret, uint8_t);
+  memcpy(Eurydice_array_to_slice_mut_01(&out).ptr + (size_t)0U,
+    shared_secret.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&out).meta * sizeof (uint8_t));
   return out;
 }
 
@@ -2917,7 +2915,9 @@ with const generics
 static KRML_MUSTINLINE Eurydice_arr_ec kdf_1e_f8(Eurydice_mut_borrow_slice_u8 shared_secret)
 {
   Eurydice_arr_ec out = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&out), shared_secret, uint8_t);
+  memcpy(Eurydice_array_to_slice_mut_01(&out).ptr + (size_t)0U,
+    shared_secret.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&out).meta * sizeof (uint8_t));
   return out;
 }
 
@@ -2934,7 +2934,9 @@ with const generics
 static KRML_MUSTINLINE Eurydice_arr_ec kdf_1e_37(Eurydice_mut_borrow_slice_u8 shared_secret)
 {
   Eurydice_arr_ec out = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&out), shared_secret, uint8_t);
+  memcpy(Eurydice_array_to_slice_mut_01(&out).ptr + (size_t)0U,
+    shared_secret.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&out).meta * sizeof (uint8_t));
   return out;
 }
 
@@ -2964,15 +2966,23 @@ serialize_uncompressed_ring_element_52(Eurydice_arr_13 *re)
     size_t i0 = i;
     __m256i coefficient = to_unsigned_field_modulus_52(re->data[i0]);
     Eurydice_arr_94 bytes = libcrux_ml_kem_vector_avx2_serialize_12_14(coefficient);
-    Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d46(&serialized,
+    memcpy(Eurydice_array_to_subslice_mut_d46(&serialized,
         (
           KRML_CLITERAL(core_ops_range_Range_87){
             .start = (size_t)24U * i0,
             .end = (size_t)24U * i0 + (size_t)24U
           }
-        )),
-      Eurydice_array_to_slice_mut_ed(&bytes),
-      uint8_t);
+        )).ptr
+      + (size_t)0U,
+      Eurydice_array_to_slice_mut_ed(&bytes).ptr + (size_t)0U,
+      Eurydice_array_to_subslice_mut_d46(&serialized,
+        (
+          KRML_CLITERAL(core_ops_range_Range_87){
+            .start = (size_t)24U * i0,
+            .end = (size_t)24U * i0 + (size_t)24U
+          }
+        )).meta
+      * sizeof (uint8_t));
   }
   return serialized;
 }
@@ -3006,7 +3016,9 @@ serialize_vector_e3(Eurydice_arr_600 *key, Eurydice_mut_borrow_slice_u8 out)
         ));
     /* original Rust expression is not an lvalue in C */
     Eurydice_arr_b20 lvalue = serialize_uncompressed_ring_element_52(&re);
-    Eurydice_slice_copy(uu____0, Eurydice_array_to_slice_mut_a9(&lvalue), uint8_t););
+    memcpy(uu____0.ptr + (size_t)0U,
+      Eurydice_array_to_slice_mut_a9(&lvalue).ptr + (size_t)0U,
+      uu____0.meta * sizeof (uint8_t)););
 }
 
 /**
@@ -3038,7 +3050,9 @@ serialize_vector_5b(Eurydice_arr_3b *key, Eurydice_mut_borrow_slice_u8 out)
         ));
     /* original Rust expression is not an lvalue in C */
     Eurydice_arr_b20 lvalue = serialize_uncompressed_ring_element_52(&re);
-    Eurydice_slice_copy(uu____0, Eurydice_array_to_slice_mut_a9(&lvalue), uint8_t););
+    memcpy(uu____0.ptr + (size_t)0U,
+      Eurydice_array_to_slice_mut_a9(&lvalue).ptr + (size_t)0U,
+      uu____0.meta * sizeof (uint8_t)););
 }
 
 /**
@@ -3070,7 +3084,9 @@ serialize_vector_16(Eurydice_arr_ee *key, Eurydice_mut_borrow_slice_u8 out)
         ));
     /* original Rust expression is not an lvalue in C */
     Eurydice_arr_b20 lvalue = serialize_uncompressed_ring_element_52(&re);
-    Eurydice_slice_copy(uu____0, Eurydice_array_to_slice_mut_a9(&lvalue), uint8_t););
+    memcpy(uu____0.ptr + (size_t)0U,
+      Eurydice_array_to_slice_mut_a9(&lvalue).ptr + (size_t)0U,
+      uu____0.meta * sizeof (uint8_t)););
 }
 
 /**
@@ -3098,10 +3114,14 @@ serialize_public_key_mut_79(
           .end = libcrux_ml_kem_constants_ranked_bytes_per_ring_element((size_t)3U)
         }
       )));
-  Eurydice_slice_copy(Eurydice_array_to_subslice_from_mut_5f2(serialized,
-      libcrux_ml_kem_constants_ranked_bytes_per_ring_element((size_t)3U)),
-    seed_for_a,
-    uint8_t);
+  Eurydice_arr_5f *uu____0 = serialized;
+  memcpy(Eurydice_array_to_subslice_from_mut_5f2(uu____0,
+      libcrux_ml_kem_constants_ranked_bytes_per_ring_element((size_t)3U)).ptr
+    + (size_t)0U,
+    seed_for_a.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_from_mut_5f2(uu____0,
+      libcrux_ml_kem_constants_ranked_bytes_per_ring_element((size_t)3U)).meta
+    * sizeof (uint8_t));
 }
 
 /**
@@ -3129,10 +3149,14 @@ serialize_public_key_mut_74(
           .end = libcrux_ml_kem_constants_ranked_bytes_per_ring_element((size_t)4U)
         }
       )));
-  Eurydice_slice_copy(Eurydice_array_to_subslice_from_mut_5f5(serialized,
-      libcrux_ml_kem_constants_ranked_bytes_per_ring_element((size_t)4U)),
-    seed_for_a,
-    uint8_t);
+  Eurydice_arr_d1 *uu____0 = serialized;
+  memcpy(Eurydice_array_to_subslice_from_mut_5f5(uu____0,
+      libcrux_ml_kem_constants_ranked_bytes_per_ring_element((size_t)4U)).ptr
+    + (size_t)0U,
+    seed_for_a.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_from_mut_5f5(uu____0,
+      libcrux_ml_kem_constants_ranked_bytes_per_ring_element((size_t)4U)).meta
+    * sizeof (uint8_t));
 }
 
 /**
@@ -3160,10 +3184,14 @@ serialize_public_key_mut_ce(
           .end = libcrux_ml_kem_constants_ranked_bytes_per_ring_element((size_t)2U)
         }
       )));
-  Eurydice_slice_copy(Eurydice_array_to_subslice_from_mut_5f(serialized,
-      libcrux_ml_kem_constants_ranked_bytes_per_ring_element((size_t)2U)),
-    seed_for_a,
-    uint8_t);
+  Eurydice_arr_03 *uu____0 = serialized;
+  memcpy(Eurydice_array_to_subslice_from_mut_5f(uu____0,
+      libcrux_ml_kem_constants_ranked_bytes_per_ring_element((size_t)2U)).ptr
+    + (size_t)0U,
+    seed_for_a.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_from_mut_5f(uu____0,
+      libcrux_ml_kem_constants_ranked_bytes_per_ring_element((size_t)2U)).meta
+    * sizeof (uint8_t));
 }
 
 /**
@@ -5584,8 +5612,8 @@ generate_keypair_unpacked_ab1(
   memcpy(arr.data, seed_for_A.ptr, (size_t)32U * sizeof (uint8_t));
   Eurydice_arr_ec
   uu____2 =
-    core_result_unwrap_37_39((
-        KRML_CLITERAL(core_result_Result_07){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+    core_result_unwrap_37_95((
+        KRML_CLITERAL(core_result_Result_d7){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
       ));
   public_key->seed_for_A = uu____2;
 }
@@ -5676,8 +5704,8 @@ generate_keypair_unpacked_ab0(
   memcpy(arr.data, seed_for_A.ptr, (size_t)32U * sizeof (uint8_t));
   Eurydice_arr_ec
   uu____2 =
-    core_result_unwrap_37_39((
-        KRML_CLITERAL(core_result_Result_07){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+    core_result_unwrap_37_95((
+        KRML_CLITERAL(core_result_Result_d7){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
       ));
   public_key->seed_for_A = uu____2;
 }
@@ -5768,8 +5796,8 @@ generate_keypair_unpacked_ab(
   memcpy(arr.data, seed_for_A.ptr, (size_t)32U * sizeof (uint8_t));
   Eurydice_arr_ec
   uu____2 =
-    core_result_unwrap_37_39((
-        KRML_CLITERAL(core_result_Result_07){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+    core_result_unwrap_37_95((
+        KRML_CLITERAL(core_result_Result_d7){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
       ));
   public_key->seed_for_A = uu____2;
 }
@@ -6021,23 +6049,40 @@ serialize_kem_secret_key_mut_a4(
 )
 {
   size_t pointer = (size_t)0U;
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d418(serialized,
+  Eurydice_arr_7d *uu____0 = serialized;
+  size_t uu____1 = pointer;
+  size_t uu____2 = pointer;
+  memcpy(Eurydice_array_to_subslice_mut_d418(uu____0,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
-          .start = pointer,
-          .end = pointer + private_key.meta
+          .start = uu____1,
+          .end = uu____2 + private_key.meta
         }
-      )),
-    private_key,
-    uint8_t);
+      )).ptr
+    + (size_t)0U,
+    private_key.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d418(uu____0,
+      (
+        KRML_CLITERAL(core_ops_range_Range_87){
+          .start = uu____1,
+          .end = uu____2 + private_key.meta
+        }
+      )).meta
+    * sizeof (uint8_t));
   pointer += private_key.meta;
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d418(serialized,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = pointer, .end = pointer + public_key.meta })),
-    public_key,
-    uint8_t);
+  Eurydice_arr_7d *uu____3 = serialized;
+  size_t uu____4 = pointer;
+  size_t uu____5 = pointer;
+  memcpy(Eurydice_array_to_subslice_mut_d418(uu____3,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = uu____4, .end = uu____5 + public_key.meta })).ptr
+    + (size_t)0U,
+    public_key.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d418(uu____3,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = uu____4, .end = uu____5 + public_key.meta })).meta
+    * sizeof (uint8_t));
   pointer += public_key.meta;
   Eurydice_mut_borrow_slice_u8
-  uu____0 =
+  uu____6 =
     Eurydice_array_to_subslice_mut_d418(serialized,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
@@ -6047,17 +6092,30 @@ serialize_kem_secret_key_mut_a4(
       ));
   /* original Rust expression is not an lvalue in C */
   Eurydice_arr_ec lvalue = H_88_78(public_key);
-  Eurydice_slice_copy(uu____0, Eurydice_array_to_slice_mut_01(&lvalue), uint8_t);
+  memcpy(uu____6.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&lvalue).ptr + (size_t)0U,
+    uu____6.meta * sizeof (uint8_t));
   pointer += LIBCRUX_ML_KEM_CONSTANTS_H_DIGEST_SIZE;
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d418(serialized,
+  Eurydice_arr_7d *uu____7 = serialized;
+  size_t uu____8 = pointer;
+  size_t uu____9 = pointer;
+  memcpy(Eurydice_array_to_subslice_mut_d418(uu____7,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
-          .start = pointer,
-          .end = pointer + implicit_rejection_value.meta
+          .start = uu____8,
+          .end = uu____9 + implicit_rejection_value.meta
         }
-      )),
-    implicit_rejection_value,
-    uint8_t);
+      )).ptr
+    + (size_t)0U,
+    implicit_rejection_value.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d418(uu____7,
+      (
+        KRML_CLITERAL(core_ops_range_Range_87){
+          .start = uu____8,
+          .end = uu____9 + implicit_rejection_value.meta
+        }
+      )).meta
+    * sizeof (uint8_t));
 }
 
 /**
@@ -6079,23 +6137,40 @@ serialize_kem_secret_key_mut_f8(
 )
 {
   size_t pointer = (size_t)0U;
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d422(serialized,
+  Eurydice_arr_a8 *uu____0 = serialized;
+  size_t uu____1 = pointer;
+  size_t uu____2 = pointer;
+  memcpy(Eurydice_array_to_subslice_mut_d422(uu____0,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
-          .start = pointer,
-          .end = pointer + private_key.meta
+          .start = uu____1,
+          .end = uu____2 + private_key.meta
         }
-      )),
-    private_key,
-    uint8_t);
+      )).ptr
+    + (size_t)0U,
+    private_key.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d422(uu____0,
+      (
+        KRML_CLITERAL(core_ops_range_Range_87){
+          .start = uu____1,
+          .end = uu____2 + private_key.meta
+        }
+      )).meta
+    * sizeof (uint8_t));
   pointer += private_key.meta;
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d422(serialized,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = pointer, .end = pointer + public_key.meta })),
-    public_key,
-    uint8_t);
+  Eurydice_arr_a8 *uu____3 = serialized;
+  size_t uu____4 = pointer;
+  size_t uu____5 = pointer;
+  memcpy(Eurydice_array_to_subslice_mut_d422(uu____3,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = uu____4, .end = uu____5 + public_key.meta })).ptr
+    + (size_t)0U,
+    public_key.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d422(uu____3,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = uu____4, .end = uu____5 + public_key.meta })).meta
+    * sizeof (uint8_t));
   pointer += public_key.meta;
   Eurydice_mut_borrow_slice_u8
-  uu____0 =
+  uu____6 =
     Eurydice_array_to_subslice_mut_d422(serialized,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
@@ -6105,17 +6180,30 @@ serialize_kem_secret_key_mut_f8(
       ));
   /* original Rust expression is not an lvalue in C */
   Eurydice_arr_ec lvalue = H_88_23(public_key);
-  Eurydice_slice_copy(uu____0, Eurydice_array_to_slice_mut_01(&lvalue), uint8_t);
+  memcpy(uu____6.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&lvalue).ptr + (size_t)0U,
+    uu____6.meta * sizeof (uint8_t));
   pointer += LIBCRUX_ML_KEM_CONSTANTS_H_DIGEST_SIZE;
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d422(serialized,
+  Eurydice_arr_a8 *uu____7 = serialized;
+  size_t uu____8 = pointer;
+  size_t uu____9 = pointer;
+  memcpy(Eurydice_array_to_subslice_mut_d422(uu____7,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
-          .start = pointer,
-          .end = pointer + implicit_rejection_value.meta
+          .start = uu____8,
+          .end = uu____9 + implicit_rejection_value.meta
         }
-      )),
-    implicit_rejection_value,
-    uint8_t);
+      )).ptr
+    + (size_t)0U,
+    implicit_rejection_value.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d422(uu____7,
+      (
+        KRML_CLITERAL(core_ops_range_Range_87){
+          .start = uu____8,
+          .end = uu____9 + implicit_rejection_value.meta
+        }
+      )).meta
+    * sizeof (uint8_t));
 }
 
 /**
@@ -6137,23 +6225,40 @@ serialize_kem_secret_key_mut_37(
 )
 {
   size_t pointer = (size_t)0U;
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d414(serialized,
+  Eurydice_arr_ab0 *uu____0 = serialized;
+  size_t uu____1 = pointer;
+  size_t uu____2 = pointer;
+  memcpy(Eurydice_array_to_subslice_mut_d414(uu____0,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
-          .start = pointer,
-          .end = pointer + private_key.meta
+          .start = uu____1,
+          .end = uu____2 + private_key.meta
         }
-      )),
-    private_key,
-    uint8_t);
+      )).ptr
+    + (size_t)0U,
+    private_key.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d414(uu____0,
+      (
+        KRML_CLITERAL(core_ops_range_Range_87){
+          .start = uu____1,
+          .end = uu____2 + private_key.meta
+        }
+      )).meta
+    * sizeof (uint8_t));
   pointer += private_key.meta;
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d414(serialized,
-      (KRML_CLITERAL(core_ops_range_Range_87){ .start = pointer, .end = pointer + public_key.meta })),
-    public_key,
-    uint8_t);
+  Eurydice_arr_ab0 *uu____3 = serialized;
+  size_t uu____4 = pointer;
+  size_t uu____5 = pointer;
+  memcpy(Eurydice_array_to_subslice_mut_d414(uu____3,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = uu____4, .end = uu____5 + public_key.meta })).ptr
+    + (size_t)0U,
+    public_key.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d414(uu____3,
+      (KRML_CLITERAL(core_ops_range_Range_87){ .start = uu____4, .end = uu____5 + public_key.meta })).meta
+    * sizeof (uint8_t));
   pointer += public_key.meta;
   Eurydice_mut_borrow_slice_u8
-  uu____0 =
+  uu____6 =
     Eurydice_array_to_subslice_mut_d414(serialized,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
@@ -6163,17 +6268,30 @@ serialize_kem_secret_key_mut_37(
       ));
   /* original Rust expression is not an lvalue in C */
   Eurydice_arr_ec lvalue = H_88_af(public_key);
-  Eurydice_slice_copy(uu____0, Eurydice_array_to_slice_mut_01(&lvalue), uint8_t);
+  memcpy(uu____6.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&lvalue).ptr + (size_t)0U,
+    uu____6.meta * sizeof (uint8_t));
   pointer += LIBCRUX_ML_KEM_CONSTANTS_H_DIGEST_SIZE;
-  Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d414(serialized,
+  Eurydice_arr_ab0 *uu____7 = serialized;
+  size_t uu____8 = pointer;
+  size_t uu____9 = pointer;
+  memcpy(Eurydice_array_to_subslice_mut_d414(uu____7,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
-          .start = pointer,
-          .end = pointer + implicit_rejection_value.meta
+          .start = uu____8,
+          .end = uu____9 + implicit_rejection_value.meta
         }
-      )),
-    implicit_rejection_value,
-    uint8_t);
+      )).ptr
+    + (size_t)0U,
+    implicit_rejection_value.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_mut_d414(uu____7,
+      (
+        KRML_CLITERAL(core_ops_range_Range_87){
+          .start = uu____8,
+          .end = uu____9 + implicit_rejection_value.meta
+        }
+      )).meta
+    * sizeof (uint8_t));
 }
 
 /**
@@ -7122,15 +7240,23 @@ compress_then_serialize_5_52(Eurydice_arr_13 re, Eurydice_mut_borrow_slice_u8 se
     coefficients =
       compress_14_f4(libcrux_ml_kem_vector_avx2_to_unsigned_representative_14(re.data[i0]));
     Eurydice_arr_6d bytes = libcrux_ml_kem_vector_avx2_serialize_5_14(coefficients);
-    Eurydice_slice_copy(Eurydice_slice_subslice_mut_c8(serialized,
+    memcpy(Eurydice_slice_subslice_mut_c8(serialized,
         (
           KRML_CLITERAL(core_ops_range_Range_87){
             .start = (size_t)10U * i0,
             .end = (size_t)10U * i0 + (size_t)10U
           }
-        )),
-      Eurydice_array_to_slice_mut_30(&bytes),
-      uint8_t);
+        )).ptr
+      + (size_t)0U,
+      Eurydice_array_to_slice_mut_30(&bytes).ptr + (size_t)0U,
+      Eurydice_slice_subslice_mut_c8(serialized,
+        (
+          KRML_CLITERAL(core_ops_range_Range_87){
+            .start = (size_t)10U * i0,
+            .end = (size_t)10U * i0 + (size_t)10U
+          }
+        )).meta
+      * sizeof (uint8_t));
   }
 }
 
@@ -7148,15 +7274,23 @@ compress_then_serialize_4_52(Eurydice_arr_13 re, Eurydice_mut_borrow_slice_u8 se
     size_t i0 = i;
     __m256i coefficient = compress_14_d1(to_unsigned_field_modulus_52(re.data[i0]));
     Eurydice_array_u8x8 bytes = libcrux_ml_kem_vector_avx2_serialize_4_14(coefficient);
-    Eurydice_slice_copy(Eurydice_slice_subslice_mut_c8(serialized,
+    memcpy(Eurydice_slice_subslice_mut_c8(serialized,
         (
           KRML_CLITERAL(core_ops_range_Range_87){
             .start = (size_t)8U * i0,
             .end = (size_t)8U * i0 + (size_t)8U
           }
-        )),
-      Eurydice_array_to_slice_mut_6e(&bytes),
-      uint8_t);
+        )).ptr
+      + (size_t)0U,
+      Eurydice_array_to_slice_mut_6e(&bytes).ptr + (size_t)0U,
+      Eurydice_slice_subslice_mut_c8(serialized,
+        (
+          KRML_CLITERAL(core_ops_range_Range_87){
+            .start = (size_t)8U * i0,
+            .end = (size_t)8U * i0 + (size_t)8U
+          }
+        )).meta
+      * sizeof (uint8_t));
   }
 }
 
@@ -7955,15 +8089,23 @@ static KRML_MUSTINLINE Eurydice_arr_e7 compress_then_serialize_11_fe(Eurydice_ar
     coefficient =
       compress_14_c4(libcrux_ml_kem_vector_avx2_to_unsigned_representative_14(re->data[i0]));
     Eurydice_arr_80 bytes = libcrux_ml_kem_vector_avx2_serialize_11_14(coefficient);
-    Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d421(&serialized,
+    memcpy(Eurydice_array_to_subslice_mut_d421(&serialized,
         (
           KRML_CLITERAL(core_ops_range_Range_87){
             .start = (size_t)22U * i0,
             .end = (size_t)22U * i0 + (size_t)22U
           }
-        )),
-      Eurydice_array_to_slice_mut_98(&bytes),
-      uint8_t);
+        )).ptr
+      + (size_t)0U,
+      Eurydice_array_to_slice_mut_98(&bytes).ptr + (size_t)0U,
+      Eurydice_array_to_subslice_mut_d421(&serialized,
+        (
+          KRML_CLITERAL(core_ops_range_Range_87){
+            .start = (size_t)22U * i0,
+            .end = (size_t)22U * i0 + (size_t)22U
+          }
+        )).meta
+      * sizeof (uint8_t));
   }
   return serialized;
 }
@@ -7982,15 +8124,23 @@ static KRML_MUSTINLINE Eurydice_arr_b0 compress_then_serialize_10_03(Eurydice_ar
     size_t i0 = i;
     __m256i coefficient = compress_14_ef(to_unsigned_field_modulus_52(re->data[i0]));
     Eurydice_arr_fc bytes = libcrux_ml_kem_vector_avx2_serialize_10_14(coefficient);
-    Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d413(&serialized,
+    memcpy(Eurydice_array_to_subslice_mut_d413(&serialized,
         (
           KRML_CLITERAL(core_ops_range_Range_87){
             .start = (size_t)20U * i0,
             .end = (size_t)20U * i0 + (size_t)20U
           }
-        )),
-      Eurydice_array_to_slice_mut_8f(&bytes),
-      uint8_t);
+        )).ptr
+      + (size_t)0U,
+      Eurydice_array_to_slice_mut_8f(&bytes).ptr + (size_t)0U,
+      Eurydice_array_to_subslice_mut_d413(&serialized,
+        (
+          KRML_CLITERAL(core_ops_range_Range_87){
+            .start = (size_t)20U * i0,
+            .end = (size_t)20U * i0 + (size_t)20U
+          }
+        )).meta
+      * sizeof (uint8_t));
   }
   return serialized;
 }
@@ -8053,7 +8203,9 @@ compress_then_serialize_u_f8(Eurydice_arr_3b input, Eurydice_mut_borrow_slice_u8
         ));
     /* original Rust expression is not an lvalue in C */
     Eurydice_arr_e7 lvalue = compress_then_serialize_ring_element_u_d4(&re);
-    Eurydice_slice_copy(uu____0, Eurydice_array_to_slice_mut_25(&lvalue), uint8_t););
+    memcpy(uu____0.ptr + (size_t)0U,
+      Eurydice_array_to_slice_mut_25(&lvalue).ptr + (size_t)0U,
+      uu____0.meta * sizeof (uint8_t)););
 }
 
 /**
@@ -8088,7 +8240,9 @@ compress_then_serialize_u_d4(Eurydice_arr_600 input, Eurydice_mut_borrow_slice_u
         ));
     /* original Rust expression is not an lvalue in C */
     Eurydice_arr_b0 lvalue = compress_then_serialize_ring_element_u_81(&re);
-    Eurydice_slice_copy(uu____0, Eurydice_array_to_slice_mut_56(&lvalue), uint8_t););
+    memcpy(uu____0.ptr + (size_t)0U,
+      Eurydice_array_to_slice_mut_56(&lvalue).ptr + (size_t)0U,
+      uu____0.meta * sizeof (uint8_t)););
 }
 
 /**
@@ -8123,7 +8277,9 @@ compress_then_serialize_u_4e(Eurydice_arr_ee input, Eurydice_mut_borrow_slice_u8
         ));
     /* original Rust expression is not an lvalue in C */
     Eurydice_arr_b0 lvalue = compress_then_serialize_ring_element_u_81(&re);
-    Eurydice_slice_copy(uu____0, Eurydice_array_to_slice_mut_56(&lvalue), uint8_t););
+    memcpy(uu____0.ptr + (size_t)0U,
+      Eurydice_array_to_slice_mut_56(&lvalue).ptr + (size_t)0U,
+      uu____0.meta * sizeof (uint8_t)););
 }
 
 /**
@@ -8780,7 +8936,9 @@ libcrux_ml_kem_ind_cca_encapsulate_a10(
   Eurydice_arr_ec
   lvalue =
     H_88_23(Eurydice_array_to_slice_mut_b50(libcrux_ml_kem_types_as_slice_e6_d9(public_key)));
-  Eurydice_slice_copy(uu____0, Eurydice_array_to_slice_mut_01(&lvalue), uint8_t);
+  memcpy(uu____0.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&lvalue).ptr + (size_t)0U,
+    uu____0.meta * sizeof (uint8_t));
   Eurydice_arr_c7 hashed = G_88_23(Eurydice_array_to_slice_mut_17(&to_hash));
   Eurydice_mut_borrow_slice_u8_x2
   uu____1 =
@@ -8836,7 +8994,9 @@ libcrux_ml_kem_ind_cca_encapsulate_a11(
   Eurydice_arr_ec
   lvalue =
     H_88_78(Eurydice_array_to_slice_mut_ff(libcrux_ml_kem_types_as_slice_e6_3d(public_key)));
-  Eurydice_slice_copy(uu____0, Eurydice_array_to_slice_mut_01(&lvalue), uint8_t);
+  memcpy(uu____0.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&lvalue).ptr + (size_t)0U,
+    uu____0.meta * sizeof (uint8_t));
   Eurydice_arr_c7 hashed = G_88_78(Eurydice_array_to_slice_mut_17(&to_hash));
   Eurydice_mut_borrow_slice_u8_x2
   uu____1 =
@@ -8889,7 +9049,9 @@ libcrux_ml_kem_ind_cca_encapsulate_a1(Eurydice_arr_03 *public_key, Eurydice_arr_
   Eurydice_arr_ec
   lvalue =
     H_88_af(Eurydice_array_to_slice_mut_3b(libcrux_ml_kem_types_as_slice_e6_df(public_key)));
-  Eurydice_slice_copy(uu____0, Eurydice_array_to_slice_mut_01(&lvalue), uint8_t);
+  memcpy(uu____0.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&lvalue).ptr + (size_t)0U,
+    uu____0.meta * sizeof (uint8_t));
   Eurydice_arr_c7 hashed = G_88_af(Eurydice_array_to_slice_mut_17(&to_hash));
   Eurydice_mut_borrow_slice_u8_x2
   uu____1 =
@@ -9074,15 +9236,23 @@ static KRML_MUSTINLINE Eurydice_arr_ec compress_then_serialize_message_52(Eurydi
     __m256i coefficient = to_unsigned_field_modulus_52(re.data[i0]);
     __m256i coefficient_compressed = libcrux_ml_kem_vector_avx2_compress_1_14(coefficient);
     Eurydice_array_u8x2 bytes = libcrux_ml_kem_vector_avx2_serialize_1_14(coefficient_compressed);
-    Eurydice_slice_copy(Eurydice_array_to_subslice_mut_d44(&serialized,
+    memcpy(Eurydice_array_to_subslice_mut_d44(&serialized,
         (
           KRML_CLITERAL(core_ops_range_Range_87){
             .start = (size_t)2U * i0,
             .end = (size_t)2U * i0 + (size_t)2U
           }
-        )),
-      Eurydice_array_to_slice_mut_82(&bytes),
-      uint8_t););
+        )).ptr
+      + (size_t)0U,
+      Eurydice_array_to_slice_mut_82(&bytes).ptr + (size_t)0U,
+      Eurydice_array_to_subslice_mut_d44(&serialized,
+        (
+          KRML_CLITERAL(core_ops_range_Range_87){
+            .start = (size_t)2U * i0,
+            .end = (size_t)2U * i0 + (size_t)2U
+          }
+        )).meta
+      * sizeof (uint8_t)););
   return serialized;
 }
 
@@ -9907,10 +10077,13 @@ libcrux_ml_kem_ind_cca_decapsulate_661(
   Eurydice_arr_c7
   to_hash0 =
     libcrux_ml_kem_utils_into_padded_array_c9(Eurydice_array_to_slice_mut_01(&decrypted));
-  Eurydice_slice_copy(Eurydice_array_to_subslice_from_mut_5f1(&to_hash0,
-      LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE),
-    ind_cpa_public_key_hash,
-    uint8_t);
+  memcpy(Eurydice_array_to_subslice_from_mut_5f1(&to_hash0,
+      LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE).ptr
+    + (size_t)0U,
+    ind_cpa_public_key_hash.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_from_mut_5f1(&to_hash0,
+      LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE).meta
+    * sizeof (uint8_t));
   Eurydice_arr_c7 hashed = G_88_78(Eurydice_array_to_slice_mut_17(&to_hash0));
   Eurydice_mut_borrow_slice_u8_x2
   uu____1 =
@@ -9925,7 +10098,9 @@ libcrux_ml_kem_ind_cca_decapsulate_661(
   uu____2 =
     Eurydice_array_to_subslice_from_mut_5f4(&to_hash,
       LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE);
-  Eurydice_slice_copy(uu____2, libcrux_ml_kem_types_as_ref_17_52(ciphertext), uint8_t);
+  memcpy(uu____2.ptr + (size_t)0U,
+    libcrux_ml_kem_types_as_ref_17_52(ciphertext).ptr + (size_t)0U,
+    uu____2.meta * sizeof (uint8_t));
   Eurydice_arr_ec
   implicit_rejection_shared_secret = PRF_88_3b(Eurydice_array_to_slice_mut_81(&to_hash));
   Eurydice_arr_2b
@@ -9983,10 +10158,13 @@ libcrux_ml_kem_ind_cca_decapsulate_660(
   Eurydice_arr_c7
   to_hash0 =
     libcrux_ml_kem_utils_into_padded_array_c9(Eurydice_array_to_slice_mut_01(&decrypted));
-  Eurydice_slice_copy(Eurydice_array_to_subslice_from_mut_5f1(&to_hash0,
-      LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE),
-    ind_cpa_public_key_hash,
-    uint8_t);
+  memcpy(Eurydice_array_to_subslice_from_mut_5f1(&to_hash0,
+      LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE).ptr
+    + (size_t)0U,
+    ind_cpa_public_key_hash.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_from_mut_5f1(&to_hash0,
+      LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE).meta
+    * sizeof (uint8_t));
   Eurydice_arr_c7 hashed = G_88_23(Eurydice_array_to_slice_mut_17(&to_hash0));
   Eurydice_mut_borrow_slice_u8_x2
   uu____1 =
@@ -10001,7 +10179,9 @@ libcrux_ml_kem_ind_cca_decapsulate_660(
   uu____2 =
     Eurydice_array_to_subslice_from_mut_5f6(&to_hash,
       LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE);
-  Eurydice_slice_copy(uu____2, libcrux_ml_kem_types_as_ref_17_d9(ciphertext), uint8_t);
+  memcpy(uu____2.ptr + (size_t)0U,
+    libcrux_ml_kem_types_as_ref_17_d9(ciphertext).ptr + (size_t)0U,
+    uu____2.meta * sizeof (uint8_t));
   Eurydice_arr_ec
   implicit_rejection_shared_secret = PRF_88_f5(Eurydice_array_to_slice_mut_720(&to_hash));
   Eurydice_arr_d1
@@ -10059,10 +10239,13 @@ libcrux_ml_kem_ind_cca_decapsulate_66(
   Eurydice_arr_c7
   to_hash0 =
     libcrux_ml_kem_utils_into_padded_array_c9(Eurydice_array_to_slice_mut_01(&decrypted));
-  Eurydice_slice_copy(Eurydice_array_to_subslice_from_mut_5f1(&to_hash0,
-      LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE),
-    ind_cpa_public_key_hash,
-    uint8_t);
+  memcpy(Eurydice_array_to_subslice_from_mut_5f1(&to_hash0,
+      LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE).ptr
+    + (size_t)0U,
+    ind_cpa_public_key_hash.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_from_mut_5f1(&to_hash0,
+      LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE).meta
+    * sizeof (uint8_t));
   Eurydice_arr_c7 hashed = G_88_af(Eurydice_array_to_slice_mut_17(&to_hash0));
   Eurydice_mut_borrow_slice_u8_x2
   uu____1 =
@@ -10077,7 +10260,9 @@ libcrux_ml_kem_ind_cca_decapsulate_66(
   uu____2 =
     Eurydice_array_to_subslice_from_mut_5f(&to_hash,
       LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE);
-  Eurydice_slice_copy(uu____2, libcrux_ml_kem_types_as_ref_17_80(ciphertext), uint8_t);
+  memcpy(uu____2.ptr + (size_t)0U,
+    libcrux_ml_kem_types_as_ref_17_80(ciphertext).ptr + (size_t)0U,
+    uu____2.meta * sizeof (uint8_t));
   Eurydice_arr_ec
   implicit_rejection_shared_secret = PRF_88_d5(Eurydice_array_to_slice_mut_3b(&to_hash));
   Eurydice_arr_d2
@@ -10422,10 +10607,13 @@ encaps_prepare_e8(
 )
 {
   Eurydice_arr_c7 to_hash = libcrux_ml_kem_utils_into_padded_array_c9(randomness);
-  Eurydice_slice_copy(Eurydice_array_to_subslice_from_mut_5f1(&to_hash,
-      LIBCRUX_ML_KEM_CONSTANTS_H_DIGEST_SIZE),
-    pk_hash,
-    uint8_t);
+  memcpy(Eurydice_array_to_subslice_from_mut_5f1(&to_hash,
+      LIBCRUX_ML_KEM_CONSTANTS_H_DIGEST_SIZE).ptr
+    + (size_t)0U,
+    pk_hash.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_from_mut_5f1(&to_hash,
+      LIBCRUX_ML_KEM_CONSTANTS_H_DIGEST_SIZE).meta
+    * sizeof (uint8_t));
   return G_88_78(Eurydice_array_to_slice_mut_17(&to_hash));
 }
 
@@ -10442,10 +10630,13 @@ encaps_prepare_b0(
 )
 {
   Eurydice_arr_c7 to_hash = libcrux_ml_kem_utils_into_padded_array_c9(randomness);
-  Eurydice_slice_copy(Eurydice_array_to_subslice_from_mut_5f1(&to_hash,
-      LIBCRUX_ML_KEM_CONSTANTS_H_DIGEST_SIZE),
-    pk_hash,
-    uint8_t);
+  memcpy(Eurydice_array_to_subslice_from_mut_5f1(&to_hash,
+      LIBCRUX_ML_KEM_CONSTANTS_H_DIGEST_SIZE).ptr
+    + (size_t)0U,
+    pk_hash.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_from_mut_5f1(&to_hash,
+      LIBCRUX_ML_KEM_CONSTANTS_H_DIGEST_SIZE).meta
+    * sizeof (uint8_t));
   return G_88_23(Eurydice_array_to_slice_mut_17(&to_hash));
 }
 
@@ -10462,10 +10653,13 @@ encaps_prepare_94(
 )
 {
   Eurydice_arr_c7 to_hash = libcrux_ml_kem_utils_into_padded_array_c9(randomness);
-  Eurydice_slice_copy(Eurydice_array_to_subslice_from_mut_5f1(&to_hash,
-      LIBCRUX_ML_KEM_CONSTANTS_H_DIGEST_SIZE),
-    pk_hash,
-    uint8_t);
+  memcpy(Eurydice_array_to_subslice_from_mut_5f1(&to_hash,
+      LIBCRUX_ML_KEM_CONSTANTS_H_DIGEST_SIZE).ptr
+    + (size_t)0U,
+    pk_hash.ptr + (size_t)0U,
+    Eurydice_array_to_subslice_from_mut_5f1(&to_hash,
+      LIBCRUX_ML_KEM_CONSTANTS_H_DIGEST_SIZE).meta
+    * sizeof (uint8_t));
   return G_88_af(Eurydice_array_to_slice_mut_17(&to_hash));
 }
 
@@ -10511,9 +10705,9 @@ libcrux_ml_kem_ind_cca_unpacked_encapsulate_a80(
       randomness,
       pseudorandomness);
   Eurydice_arr_ec shared_secret_array = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&shared_secret_array),
-    shared_secret,
-    uint8_t);
+  memcpy(Eurydice_array_to_slice_mut_01(&shared_secret_array).ptr + (size_t)0U,
+    shared_secret.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&shared_secret_array).meta * sizeof (uint8_t));
   return
     (
       KRML_CLITERAL(tuple_25){
@@ -10565,9 +10759,9 @@ libcrux_ml_kem_ind_cca_unpacked_encapsulate_a81(
       randomness,
       pseudorandomness);
   Eurydice_arr_ec shared_secret_array = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&shared_secret_array),
-    shared_secret,
-    uint8_t);
+  memcpy(Eurydice_array_to_slice_mut_01(&shared_secret_array).ptr + (size_t)0U,
+    shared_secret.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&shared_secret_array).meta * sizeof (uint8_t));
   return
     (
       KRML_CLITERAL(tuple_f4){
@@ -10616,9 +10810,9 @@ libcrux_ml_kem_ind_cca_unpacked_encapsulate_a8(
   Eurydice_arr_d2
   ciphertext = encrypt_unpacked_28(&public_key->ind_cpa_public_key, randomness, pseudorandomness);
   Eurydice_arr_ec shared_secret_array = { .data = { 0U } };
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&shared_secret_array),
-    shared_secret,
-    uint8_t);
+  memcpy(Eurydice_array_to_slice_mut_01(&shared_secret_array).ptr + (size_t)0U,
+    shared_secret.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&shared_secret_array).meta * sizeof (uint8_t));
   return
     (
       KRML_CLITERAL(tuple_ab){
@@ -10920,15 +11114,19 @@ libcrux_ml_kem_ind_cca_unpacked_keys_from_private_key_b2(
   deserialize_vector_5b(ind_cpa_secret_key, &key_pair->private_key.ind_cpa_private_key);
   build_unpacked_public_key_mut_100(ind_cpa_public_key,
     &key_pair->public_key.ind_cpa_public_key);
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash),
-    ind_cpa_public_key_hash,
-    uint8_t);
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&key_pair->private_key.implicit_rejection_value),
-    implicit_rejection_value,
-    uint8_t);
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&key_pair->public_key.ind_cpa_public_key.seed_for_A),
-    Eurydice_slice_subslice_from_mut_6d(ind_cpa_public_key, (size_t)1536U),
-    uint8_t);
+  memcpy(Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash).ptr + (size_t)0U,
+    ind_cpa_public_key_hash.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash).meta * sizeof (uint8_t));
+  memcpy(Eurydice_array_to_slice_mut_01(&key_pair->private_key.implicit_rejection_value).ptr +
+      (size_t)0U,
+    implicit_rejection_value.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&key_pair->private_key.implicit_rejection_value).meta *
+      sizeof (uint8_t));
+  memcpy(Eurydice_array_to_slice_mut_01(&key_pair->public_key.ind_cpa_public_key.seed_for_A).ptr
+    + (size_t)0U,
+    Eurydice_slice_subslice_from_mut_6d(ind_cpa_public_key, (size_t)1536U).ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&key_pair->public_key.ind_cpa_public_key.seed_for_A).meta *
+      sizeof (uint8_t));
 }
 
 /**
@@ -10979,8 +11177,8 @@ libcrux_ml_kem_ind_cca_unpacked_generate_keypair_db0(
   memcpy(arr.data, implicit_rejection_value.ptr, (size_t)32U * sizeof (uint8_t));
   Eurydice_arr_ec
   uu____1 =
-    core_result_unwrap_37_39((
-        KRML_CLITERAL(core_result_Result_07){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+    core_result_unwrap_37_95((
+        KRML_CLITERAL(core_result_Result_d7){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
       ));
   out->private_key.implicit_rejection_value = uu____1;
 }
@@ -11021,9 +11219,9 @@ libcrux_ml_kem_ind_cca_unpacked_decapsulate_d90(
   uu____0 =
     Eurydice_array_to_subslice_from_mut_5f1(&to_hash0,
       LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE);
-  Eurydice_slice_copy(uu____0,
-    Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash),
-    uint8_t);
+  memcpy(uu____0.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash).ptr + (size_t)0U,
+    uu____0.meta * sizeof (uint8_t));
   Eurydice_arr_c7 hashed = G_88_23(Eurydice_array_to_slice_mut_17(&to_hash0));
   Eurydice_mut_borrow_slice_u8_x2
   uu____1 =
@@ -11040,7 +11238,9 @@ libcrux_ml_kem_ind_cca_unpacked_decapsulate_d90(
   uu____2 =
     Eurydice_array_to_subslice_from_mut_5f6(&to_hash,
       LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE);
-  Eurydice_slice_copy(uu____2, libcrux_ml_kem_types_as_ref_17_d9(ciphertext), uint8_t);
+  memcpy(uu____2.ptr + (size_t)0U,
+    libcrux_ml_kem_types_as_ref_17_d9(ciphertext).ptr + (size_t)0U,
+    uu____2.meta * sizeof (uint8_t));
   Eurydice_arr_ec
   implicit_rejection_shared_secret = PRF_88_f5(Eurydice_array_to_slice_mut_720(&to_hash));
   Eurydice_arr_d1
@@ -11212,15 +11412,19 @@ libcrux_ml_kem_ind_cca_unpacked_keys_from_private_key_a4(
   Eurydice_mut_borrow_slice_u8 implicit_rejection_value = uu____0.f3;
   deserialize_vector_16(ind_cpa_secret_key, &key_pair->private_key.ind_cpa_private_key);
   build_unpacked_public_key_mut_10(ind_cpa_public_key, &key_pair->public_key.ind_cpa_public_key);
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash),
-    ind_cpa_public_key_hash,
-    uint8_t);
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&key_pair->private_key.implicit_rejection_value),
-    implicit_rejection_value,
-    uint8_t);
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&key_pair->public_key.ind_cpa_public_key.seed_for_A),
-    Eurydice_slice_subslice_from_mut_6d(ind_cpa_public_key, (size_t)768U),
-    uint8_t);
+  memcpy(Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash).ptr + (size_t)0U,
+    ind_cpa_public_key_hash.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash).meta * sizeof (uint8_t));
+  memcpy(Eurydice_array_to_slice_mut_01(&key_pair->private_key.implicit_rejection_value).ptr +
+      (size_t)0U,
+    implicit_rejection_value.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&key_pair->private_key.implicit_rejection_value).meta *
+      sizeof (uint8_t));
+  memcpy(Eurydice_array_to_slice_mut_01(&key_pair->public_key.ind_cpa_public_key.seed_for_A).ptr
+    + (size_t)0U,
+    Eurydice_slice_subslice_from_mut_6d(ind_cpa_public_key, (size_t)768U).ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&key_pair->public_key.ind_cpa_public_key.seed_for_A).meta *
+      sizeof (uint8_t));
 }
 
 /**
@@ -11271,8 +11475,8 @@ libcrux_ml_kem_ind_cca_unpacked_generate_keypair_db(
   memcpy(arr.data, implicit_rejection_value.ptr, (size_t)32U * sizeof (uint8_t));
   Eurydice_arr_ec
   uu____1 =
-    core_result_unwrap_37_39((
-        KRML_CLITERAL(core_result_Result_07){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+    core_result_unwrap_37_95((
+        KRML_CLITERAL(core_result_Result_d7){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
       ));
   out->private_key.implicit_rejection_value = uu____1;
 }
@@ -11313,9 +11517,9 @@ libcrux_ml_kem_ind_cca_unpacked_decapsulate_d9(
   uu____0 =
     Eurydice_array_to_subslice_from_mut_5f1(&to_hash0,
       LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE);
-  Eurydice_slice_copy(uu____0,
-    Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash),
-    uint8_t);
+  memcpy(uu____0.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash).ptr + (size_t)0U,
+    uu____0.meta * sizeof (uint8_t));
   Eurydice_arr_c7 hashed = G_88_af(Eurydice_array_to_slice_mut_17(&to_hash0));
   Eurydice_mut_borrow_slice_u8_x2
   uu____1 =
@@ -11332,7 +11536,9 @@ libcrux_ml_kem_ind_cca_unpacked_decapsulate_d9(
   uu____2 =
     Eurydice_array_to_subslice_from_mut_5f(&to_hash,
       LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE);
-  Eurydice_slice_copy(uu____2, libcrux_ml_kem_types_as_ref_17_80(ciphertext), uint8_t);
+  memcpy(uu____2.ptr + (size_t)0U,
+    libcrux_ml_kem_types_as_ref_17_80(ciphertext).ptr + (size_t)0U,
+    uu____2.meta * sizeof (uint8_t));
   Eurydice_arr_ec
   implicit_rejection_shared_secret = PRF_88_d5(Eurydice_array_to_slice_mut_3b(&to_hash));
   Eurydice_arr_d2
@@ -11505,15 +11711,19 @@ libcrux_ml_kem_ind_cca_unpacked_keys_from_private_key_3e(
   deserialize_vector_e3(ind_cpa_secret_key, &key_pair->private_key.ind_cpa_private_key);
   build_unpacked_public_key_mut_101(ind_cpa_public_key,
     &key_pair->public_key.ind_cpa_public_key);
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash),
-    ind_cpa_public_key_hash,
-    uint8_t);
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&key_pair->private_key.implicit_rejection_value),
-    implicit_rejection_value,
-    uint8_t);
-  Eurydice_slice_copy(Eurydice_array_to_slice_mut_01(&key_pair->public_key.ind_cpa_public_key.seed_for_A),
-    Eurydice_slice_subslice_from_mut_6d(ind_cpa_public_key, (size_t)1152U),
-    uint8_t);
+  memcpy(Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash).ptr + (size_t)0U,
+    ind_cpa_public_key_hash.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash).meta * sizeof (uint8_t));
+  memcpy(Eurydice_array_to_slice_mut_01(&key_pair->private_key.implicit_rejection_value).ptr +
+      (size_t)0U,
+    implicit_rejection_value.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&key_pair->private_key.implicit_rejection_value).meta *
+      sizeof (uint8_t));
+  memcpy(Eurydice_array_to_slice_mut_01(&key_pair->public_key.ind_cpa_public_key.seed_for_A).ptr
+    + (size_t)0U,
+    Eurydice_slice_subslice_from_mut_6d(ind_cpa_public_key, (size_t)1152U).ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&key_pair->public_key.ind_cpa_public_key.seed_for_A).meta *
+      sizeof (uint8_t));
 }
 
 /**
@@ -11564,8 +11774,8 @@ libcrux_ml_kem_ind_cca_unpacked_generate_keypair_db1(
   memcpy(arr.data, implicit_rejection_value.ptr, (size_t)32U * sizeof (uint8_t));
   Eurydice_arr_ec
   uu____1 =
-    core_result_unwrap_37_39((
-        KRML_CLITERAL(core_result_Result_07){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
+    core_result_unwrap_37_95((
+        KRML_CLITERAL(core_result_Result_d7){ .tag = core_result_Ok, .val = { .case_Ok = arr } }
       ));
   out->private_key.implicit_rejection_value = uu____1;
 }
@@ -11606,9 +11816,9 @@ libcrux_ml_kem_ind_cca_unpacked_decapsulate_d91(
   uu____0 =
     Eurydice_array_to_subslice_from_mut_5f1(&to_hash0,
       LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE);
-  Eurydice_slice_copy(uu____0,
-    Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash),
-    uint8_t);
+  memcpy(uu____0.ptr + (size_t)0U,
+    Eurydice_array_to_slice_mut_01(&key_pair->public_key.public_key_hash).ptr + (size_t)0U,
+    uu____0.meta * sizeof (uint8_t));
   Eurydice_arr_c7 hashed = G_88_78(Eurydice_array_to_slice_mut_17(&to_hash0));
   Eurydice_mut_borrow_slice_u8_x2
   uu____1 =
@@ -11625,7 +11835,9 @@ libcrux_ml_kem_ind_cca_unpacked_decapsulate_d91(
   uu____2 =
     Eurydice_array_to_subslice_from_mut_5f4(&to_hash,
       LIBCRUX_ML_KEM_CONSTANTS_SHARED_SECRET_SIZE);
-  Eurydice_slice_copy(uu____2, libcrux_ml_kem_types_as_ref_17_52(ciphertext), uint8_t);
+  memcpy(uu____2.ptr + (size_t)0U,
+    libcrux_ml_kem_types_as_ref_17_52(ciphertext).ptr + (size_t)0U,
+    uu____2.meta * sizeof (uint8_t));
   Eurydice_arr_ec
   implicit_rejection_shared_secret = PRF_88_3b(Eurydice_array_to_slice_mut_81(&to_hash));
   Eurydice_arr_2b

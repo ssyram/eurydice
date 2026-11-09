@@ -28,74 +28,76 @@ static Eurydice_dst_ref_mut_0c array_to_slice_mut_32(Eurydice_arr_e5 *a)
   return lit;
 }
 
-Eurydice_dst_ref_mut_b7 dst_mk(void)
+Eurydice_dst_ref_mut_d1 dst_mk(void)
 {
-  dst_T2_e9 x = { .header = (size_t)0U, .my_data = { .data = { 0U } } };
+  dst_T2___u32__4___usize__ x = { .header = (size_t)0U, .my_data = { .data = { 0U } } };
   x.my_data.data[1U] = 2U;
   return
     (
-      KRML_CLITERAL(Eurydice_dst_ref_mut_b7){
-        .ptr = (dst_T2_be *)Eurydice_box_new(x, dst_T2_e9, dst_T2_e9 *),
+      KRML_CLITERAL(Eurydice_dst_ref_mut_d1){
+        .ptr = (dst_T2___u32__ *)Eurydice_box_new(x,
+          dst_T2___u32__4___usize__,
+          dst_T2___u32__4___usize__ *),
         .meta = (size_t)4U
       }
     );
 }
 
-void dst_check_regular_field(Eurydice_dst_ref_mut_2f x)
+void dst_check_regular_field(Eurydice_dst_ref_mut_1a x)
 {
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue = 0U;
   const_uint32_t__x2 uu____0 = { .fst = &x.ptr->foo, .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
-void dst_check_var_field(Eurydice_dst_ref_mut_2f x)
+void dst_check_var_field(Eurydice_dst_ref_mut_1a x)
 {
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue = 0U;
   const_uint32_t__x2 uu____0 = { .fst = &((uint32_t *)x.ptr->my_data)[0U], .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
-void dst_check_regular_field_ref(Eurydice_dst_ref_shared_2f x)
+void dst_check_regular_field_ref(Eurydice_dst_ref_shared_1a x)
 {
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue = 0U;
   const_uint32_t__x2 uu____0 = { .fst = &x.ptr->foo, .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
-void dst_check_var_field_ref(Eurydice_dst_ref_shared_2f x)
+void dst_check_var_field_ref(Eurydice_dst_ref_shared_1a x)
 {
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue = 0U;
   const_uint32_t__x2
   uu____0 = { .fst = &((const uint32_t *)x.ptr->my_data)[0U], .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
-Eurydice_dst_ref_mut_2f dst_alloc(void)
+Eurydice_dst_ref_mut_1a dst_alloc(void)
 {
   return
     (
-      KRML_CLITERAL(Eurydice_dst_ref_mut_2f){
-        .ptr = (dst_T *)Eurydice_box_new((
-            KRML_CLITERAL(dst_S_e9){ .foo = 0U, .my_data = { .data = { 0U } } }
+      KRML_CLITERAL(Eurydice_dst_ref_mut_1a){
+        .ptr = (dst_S___u32__ *)Eurydice_box_new((
+            KRML_CLITERAL(dst_S___u32__4___usize__){ .foo = 0U, .my_data = { .data = { 0U } } }
           ),
-          dst_S_e9,
-          dst_S_e9 *),
+          dst_S___u32__4___usize__,
+          dst_S___u32__4___usize__ *),
         .meta = (size_t)4U
       }
     );
 }
 
-Eurydice_dst_ref_mut_bb dst_alloc3(void)
+Eurydice_dst_ref_mut_4b dst_alloc3(void)
 {
   return
     (
-      KRML_CLITERAL(Eurydice_dst_ref_mut_bb){
-        .ptr = (dst_T3 *)Eurydice_box_new((
-            KRML_CLITERAL(dst_S_93){
+      KRML_CLITERAL(Eurydice_dst_ref_mut_4b){
+        .ptr = (dst_S____u32__3___usize___ *)Eurydice_box_new((
+            KRML_CLITERAL(dst_S____u32__3___usize___4___usize__){
               .foo = 0U,
               .my_data = {
                 .data = {
@@ -107,28 +109,28 @@ Eurydice_dst_ref_mut_bb dst_alloc3(void)
               }
             }
           ),
-          dst_S_93,
-          dst_S_93 *),
+          dst_S____u32__3___usize___4___usize__,
+          dst_S____u32__3___usize___4___usize__ *),
         .meta = (size_t)4U
       }
     );
 }
 
-void dst_check_var_field_ref3(Eurydice_dst_ref_shared_bb x)
+void dst_check_var_field_ref3(Eurydice_dst_ref_shared_4b x)
 {
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue = 0U;
   const_uint32_t__x2
   uu____0 = { .fst = &((const Eurydice_arr_a5 *)x.ptr->my_data)[0U].data[0U], .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
 void dst_main3(void)
 {
-  Eurydice_dst_ref_mut_bb x = dst_alloc3();
-  const Eurydice_dst_ref_mut_bb *uu____0 = &x;
+  Eurydice_dst_ref_mut_4b x = dst_alloc3();
+  const Eurydice_dst_ref_mut_4b *uu____0 = &x;
   dst_check_var_field_ref3((
-      KRML_CLITERAL(Eurydice_dst_ref_shared_bb){ .ptr = uu____0->ptr, .meta = uu____0->meta }
+      KRML_CLITERAL(Eurydice_dst_ref_shared_4b){ .ptr = uu____0->ptr, .meta = uu____0->meta }
     ));
 }
 
@@ -142,15 +144,15 @@ void dst_main4(void)
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue = 0U;
   const_uint32_t__x2 uu____0 = { .fst = &x.ptr[3U], .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
 }
 
 void dst_main(void)
 {
   dst_check_regular_field(dst_alloc());
   dst_check_var_field(dst_alloc());
-  dst_S_e9 x = { .foo = 0U, .my_data = { .data = { 0U } } };
-  Eurydice_dst_ref_shared_2f x0 = { .ptr = (const dst_T *)&x, .meta = (size_t)4U };
+  dst_S___u32__4___usize__ x = { .foo = 0U, .my_data = { .data = { 0U } } };
+  Eurydice_dst_ref_shared_1a x0 = { .ptr = (const dst_S___u32__ *)&x, .meta = (size_t)4U };
   dst_check_regular_field_ref(x0);
   dst_check_var_field_ref(x0);
   dst_main3();
@@ -158,12 +160,12 @@ void dst_main(void)
   uint32_t lvalue = 0U;
   const_uint32_t__x2
   uu____0 = { .fst = &((uint32_t *)dst_mk().ptr->my_data)[0U], .snd = &lvalue };
-  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "panic!");
+  EURYDICE_ASSERT(*uu____0.fst == *uu____0.snd, "assertion failed");
   /* original Rust expression is not an lvalue in C */
   uint32_t lvalue0 = 2U;
   const_uint32_t__x2
   uu____1 = { .fst = &((uint32_t *)dst_mk().ptr->my_data)[1U], .snd = &lvalue0 };
-  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "panic!");
+  EURYDICE_ASSERT(*uu____1.fst == *uu____1.snd, "assertion failed");
   dst_main4();
 }
 

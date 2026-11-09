@@ -7,21 +7,6 @@
 
 #include "lvalue.h"
 
-/**
-This function found in impl {impl core::marker::Destruct for lvalue::ThreeWays}
-*/
-void lvalue_ThreeWays_drop_glue_a5(lvalue_ThreeWays *_)
-{
-  lvalue_ThreeWays scrut = *_;
-  if (!(scrut.tag == lvalue_Middle))
-  {
-    if (scrut.tag == lvalue_Left)
-    {
-
-    }
-  }
-}
-
 lvalue_Struct lvalue_use_struct(lvalue_ThreeWays s)
 {
   bool uu____0 = false;
