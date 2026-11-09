@@ -2545,6 +2545,58 @@ let scalar_wrapper_transmute env operand destination =
       in
       wrap [] destination)
 
+(** Return the compiler-provided intrinsic name, independently of mono name suffixes. *)
+let intrinsic_name env (pointer : C.fn_ptr) =
+  match pointer.kind with
+  | Fun id ->
+      begin match (env.get_nth_function id).body with
+      | IntrinsicBody (name, _) -> Some name
+      | _ -> None
+      end
+  | _ -> None
+
+(** Compute wrapped results and overflow flags for 8/16/32-bit integers using 64-bit arithmetic.
+    Signed products fit in int64; unsigned subtraction wraps in uint64 before narrowing. Return None
+    for unsupported types or operators, rather than applying overflowing signed C arithmetic. *)
+let checked_integer_arithmetic op (left : K.expr) (right : K.expr) result_type =
+  match left.typ with
+  | K.TInt ((Int8 | Int16 | Int32 | UInt8 | UInt16 | UInt32) as width)
+    when left.typ = right.typ
+         && List.mem op [ Krml.Constant.Add; Krml.Constant.Sub; Krml.Constant.Mult ] ->
+      let signed = Krml.Constant.is_signed width in
+      let wide_width =
+        if signed then
+          Krml.Constant.Int64
+        else
+          Krml.Constant.UInt64
+      in
+      let wide_type = K.TInt wide_width in
+      let widen value = K.with_type wide_type (K.ECast (value, wide_type)) in
+      let computed = mk_op_app op (widen left) [ widen right ] in
+      let binder, value = Krml.Helpers.mk_binding "wide_result" wide_type in
+      let bits = 8 * Krml.Constant.bytes_of_width width in
+      let high =
+        Z.pred
+          (Z.shift_left Z.one
+             (if signed then
+                bits - 1
+              else
+                bits))
+      in
+      let constant z = K.with_type wide_type (K.EConstant (wide_width, Z.to_string z)) in
+      let above = mk_op_app Krml.Constant.Gt value [ constant high ] in
+      let overflow =
+        if signed then
+          let low = Z.neg (Z.shift_left Z.one (bits - 1)) in
+          Krml.Helpers.mk_or (mk_op_app Krml.Constant.Lt value [ constant low ]) above
+        else
+          above
+      in
+      let wrapped = K.with_type left.typ (K.ECast (value, left.typ)) in
+      let result = K.with_type result_type (K.ETuple [ wrapped; overflow ]) in
+      Some (Krml.Helpers.nest [ binder, computed ] result_type result)
+  | _ -> None
+
 let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
   match p with
   | Use (op, _) -> expression_of_operand env op
@@ -2703,6 +2755,21 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
     | _ -> K.with_type TUnit K.EUnit
     end *)
   | UnaryOp (op, o1) -> mk_op_app (op_of_unop op) (expression_of_operand env o1) []
+  | BinaryOp (((AddChecked | SubChecked | MulChecked) as op), o1, o2) ->
+      let op =
+        match op with
+        | AddChecked -> Krml.Constant.Add
+        | SubChecked -> Krml.Constant.Sub
+        | MulChecked -> Krml.Constant.Mult
+        | _ -> assert false
+      in
+      begin match
+        checked_integer_arithmetic op (expression_of_operand env o1) (expression_of_operand env o2)
+          (typ_of_ty env expected_ty)
+      with
+      | Some result -> result
+      | None -> failwith "Unsupported checked integer arithmetic operand types"
+      end
   | BinaryOp (op, o1, o2) ->
       mk_op_app (op_of_binop op) (expression_of_operand env o1) [ expression_of_operand env o2 ]
   | Repeat (operand, ty, len, _) ->
@@ -2995,19 +3062,22 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
       let e = expression_of_operand env (Krml.KList.one args) in
       Krml.Helpers.with_unit K.(EAssign (dest, with_type (TInt w) (ECast (e, TInt w))))
   | Call ({ func = FnOpRegular fn_ptr; args; dest; _ }, _) ->
-      let transmuted =
-        match args with
-        | [ operand ]
-          when match fn_ptr.kind with
-               | Fun id ->
-                   begin match (env.get_nth_function id).body with
-                   | IntrinsicBody ("transmute", _) -> true
-                   | _ -> false
-                   end
-               | _ -> false -> scalar_wrapper_transmute env operand dest.ty
+      let intrinsic =
+        match intrinsic_name env fn_ptr, args with
+        | Some "transmute", [ operand ] -> scalar_wrapper_transmute env operand dest.ty
+        | ( Some (("add_with_overflow" | "sub_with_overflow" | "mul_with_overflow") as name),
+            [ left; right ] ) ->
+            let op =
+              match name with
+              | "add_with_overflow" -> Krml.Constant.Add
+              | "sub_with_overflow" -> Krml.Constant.Sub
+              | _ -> Krml.Constant.Mult
+            in
+            checked_integer_arithmetic op (expression_of_operand env left)
+              (expression_of_operand env right) (typ_of_ty env dest.ty)
         | _ -> None
       in
-      begin match transmuted with
+      begin match intrinsic with
       | Some rhs -> Krml.Helpers.with_unit K.(EAssign (expression_of_place env dest, rhs))
       | None ->
           (* For now, we take trait type arguments to be part of the code-gen *)

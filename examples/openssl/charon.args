@@ -55,3 +55,12 @@
 --include=std::sys::sync::once::futex::_::new
 --include=core::sync::atomic::_::new
 --include=std::sys::sync::once::futex::INCOMPLETE
+--include=core::convert
+--include=core::num::_::saturating_add
+--include=core::num::_::checked_mul
+--include=core::num::_::checked_add
+--include=core::num::_::overflowing_mul
+--include=core::num::_::overflowing_add
+--include=core::num::*::MAX
+--include=core::num::*::MIN
+--include=core::num::*::BITS
