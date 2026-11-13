@@ -72,3 +72,7 @@
 --include=core::result
 --opaque=core::result::_::unwrap
 --opaque=core::result::_::expect
+--include=core::ptr::null
+--include=core::ptr::null_mut
+--include=core::ptr::without_provenance
+--include=core::ptr::without_provenance_mut

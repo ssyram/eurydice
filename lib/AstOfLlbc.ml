@@ -2614,7 +2614,59 @@ let byte_array_transmute env operand destination =
 let expression_of_transmute env operand destination =
   match scalar_wrapper_transmute env operand destination with
   | Some _ as result -> result
-  | None -> byte_array_transmute env operand destination
+  | None ->
+      begin match byte_array_transmute env operand destination with
+      | Some _ as result -> result
+      | None ->
+          let source = ty_of_operand operand in
+          let source_type = typ_of_ty env source and destination_type = typ_of_ty env destination in
+          let pointer_integer = function
+            | C.TScalar (C.TInteger (Unsigned Usize | Signed Isize)) -> true
+            | _ -> false
+          in
+          (* Raw thin pointers and pointer-sized integers share their address representation.
+             Do not extend this to references, function pointers, fat pointers or other widths. *)
+          begin match source, destination, source_type, destination_type with
+          | C.TRawPtr _, _, K.TBuf _, K.TInt (SizeT | PtrdiffT) when pointer_integer destination ->
+              Some
+                (K.with_type destination_type
+                   (K.ECast (expression_of_operand env operand, destination_type)))
+          | _, C.TRawPtr _, K.TInt (SizeT | PtrdiffT), K.TBuf _ when pointer_integer source ->
+              Some
+                (K.with_type destination_type
+                   (K.ECast (expression_of_operand env operand, destination_type)))
+          | _ -> None
+          end
+      end
+
+(** Cast raw pointer representations without casting a fat-pointer struct as a C pointer. Wide casts
+    retain compatible metadata; narrowing extracts only the data address. Nontrivial wide operands
+    are bound once so each field access observes the same evaluated value. *)
+let cast_raw_pointer destination (source : K.expr) =
+  let cast typ expression = K.with_type typ (K.ECast (expression, typ)) in
+  match source.typ, destination with
+  | source_type, destination_type when source_type = destination_type -> source
+  | K.TApp (source_lid, [ base; _ ]), K.TBuf _ when is_dst_ref source_lid ->
+      let pointer =
+        K.with_type (K.TBuf (base, source_lid = Builtin.dst_ref_shared)) (K.EField (source, "ptr"))
+      in
+      cast destination pointer
+  | K.TApp (source_lid, [ base; metadata ]), K.TApp (destination_lid, [ target; target_metadata ])
+    when is_dst_ref source_lid && is_dst_ref destination_lid && metadata = target_metadata ->
+      let binder, value = Krml.Helpers.mk_binding "cast_pointer" source.typ in
+      let pointer =
+        K.with_type (K.TBuf (base, source_lid = Builtin.dst_ref_shared)) (K.EField (value, "ptr"))
+      in
+      let result =
+        K.with_type destination
+          (K.EFlat
+             [
+               Some "ptr", cast (K.TBuf (target, destination_lid = Builtin.dst_ref_shared)) pointer;
+               Some "meta", K.with_type metadata (K.EField (value, "meta"));
+             ])
+      in
+      Krml.Helpers.nest [ binder, source ] destination result
+  | _ -> cast destination source
 
 (** Reverse bytes of fixed-width integers with unsigned shifts. Bind the argument once and return
     None for unsupported widths; no host endianness assumption is needed. *)
@@ -2774,7 +2826,28 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
       K.with_type dst (K.ECast (expression_of_operand env e, dst))
   | UnaryOp (Cast (CastRawPtr to_), e) ->
       let dst = typ_of_ty env to_ in
-      K.with_type dst (K.ECast (expression_of_operand env e, dst))
+      cast_raw_pointer dst (expression_of_operand env e)
+  | UnaryOp (Cast (CastPtrWithExposedProvenance destination as cast), operand) ->
+      begin match expression_of_transmute env operand destination with
+      | Some value -> value
+      | None ->
+          failwith
+            ("Unsupported address cast: " ^ Charon.Print.cast_kind_to_string env.format_env cast)
+      end
+  | UnaryOp (Cast CastPtrExposeProvenance, operand) ->
+      let value = expression_of_operand env operand in
+      let pointer =
+        match value.typ with
+        | K.TApp (lid, [ base; _ ]) when is_dst_ref lid ->
+            K.with_type (K.TBuf (base, lid = Builtin.dst_ref_shared)) (K.EField (value, "ptr"))
+        | _ -> value
+      in
+      let destination = typ_of_ty env expected_ty in
+      begin match pointer.typ, destination with
+      | (K.TBuf _ | K.TArrow _), K.TInt SizeT ->
+          K.with_type destination (K.ECast (pointer, destination))
+      | _ -> failwith "Unsupported pointer exposure representation"
+      end
   | UnaryOp (Cast (CastTransmute (TScalar (TInteger (Unsigned Usize)) as to_)), e)
     when match ty_of_operand e with
          | TRawPtr _ -> true
@@ -2874,13 +2947,6 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
             ("unknown concretize cast: `"
             ^ Charon.Print.cast_kind_to_string env.format_env (CastConcretize (to_ty, path))
             ^ "`"))
-  | UnaryOp (Cast ck, e) ->
-      (* Add a simpler case: identity cast is allowed *)
-      let source_ty = ty_of_operand e in
-      if erase_cast_regions source_ty = erase_cast_regions expected_ty then
-        expression_of_operand env e
-      else
-        failwith ("unknown cast: `" ^ Charon.Print.cast_kind_to_string env.format_env ck ^ "`")
   (* | UnaryOp (PtrMetadata, e) ->
     let e = expression_of_operand env e in begin
     match e.typ with
