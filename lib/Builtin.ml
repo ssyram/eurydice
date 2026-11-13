@@ -235,6 +235,17 @@ let sizeof =
     arg_names = [];
   }
 
+(** Delay a compiler check query until constant initializers have been expanded. The argument is its
+    runtime configuration; constant evaluation always enables this check. No C call remains. *)
+let const_eval_check =
+  {
+    name = [ "Eurydice" ], "const_eval_check";
+    typ = Krml.Helpers.fold_arrow [ TBool ] TBool;
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "runtime_enabled" ];
+  }
+
 (** Get the alignment of the given type, corresponding to `alignof` in C. This corresponds to
     `ConstantExpr::AlignOf` in Charon, which is itself used in metadata field `align` in vtable. *)
 let alignof =
@@ -1182,6 +1193,7 @@ let builtin_funcs =
     array_to_subslice_to_mono;
     array_to_subslice_from_mono;*)
     sizeof;
+    const_eval_check;
     alignof;
     array_repeat;
     array_eq;

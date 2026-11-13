@@ -237,6 +237,7 @@ Supported options:|}
   Eurydice.Logging.log "Phase2.13" "%a" pfiles files;
   let files = Krml.Inlining.inline files in
   let files = Eurydice.Cleanup2.inline_global_initializer_calls files in
+  let files = Eurydice.Cleanup2.lower_check_queries files in
   let files = Eurydice.Cleanup2.inline_global_initializer_values files in
   Eurydice.Logging.log "Phase2.14Globals" "%a" pfiles files;
   let files =

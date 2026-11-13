@@ -2854,8 +2854,18 @@ let checked_integer_arithmetic op (left : K.expr) (right : K.expr) result_type =
       Some (Krml.Helpers.nest [ binder, computed ] result_type result)
   | _ -> None
 
+(** Preserve the distinction between compile-time checks and the crate's runtime flags until global
+    initializer calls have been expanded. *)
+let check_query enabled =
+  K.with_type K.TBool
+    (K.EApp
+       (Builtin.expr_of_builtin Builtin.const_eval_check, [ K.with_type K.TBool (K.EBool enabled) ]))
+
 let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
   match p with
+  | C.NullaryOp C.UbChecks -> check_query env.crate.runtime_checks.ub_checks
+  | C.NullaryOp C.OverflowChecks -> check_query env.crate.runtime_checks.overflow_checks
+  | C.NullaryOp C.ContractChecks -> check_query env.crate.runtime_checks.contract_checks
   | Use (op, _) -> expression_of_operand env op
   (* Generally, MIR / current LLBC is guaranteed to apply [Deref] only to places that are
      references or raw pointers, in these cases [&*p] == [p].
@@ -3440,6 +3450,9 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
   | Call ({ func = FnOpRegular fn_ptr; args; dest; _ }, _) ->
       let intrinsic =
         match intrinsic_name env fn_ptr, args with
+        | Some "ub_checks", [] -> Some (check_query env.crate.runtime_checks.ub_checks)
+        | Some "overflow_checks", [] -> Some (check_query env.crate.runtime_checks.overflow_checks)
+        | Some "contract_checks", [] -> Some (check_query env.crate.runtime_checks.contract_checks)
         | Some "transmute", [ operand ] -> expression_of_transmute env operand dest.ty
         | Some "bswap", [ operand ] -> integer_byte_swap (expression_of_operand env operand)
         | Some "saturating_add", [ left; right ] ->

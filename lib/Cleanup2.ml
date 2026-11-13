@@ -4,6 +4,68 @@ module H = Krml.Helpers
 module L = Logging
 open Krml.PrintAst.Ops
 
+(** Expand compiler check queries after constant-initializer inlining. A query inside a global
+    initializer, including one copied from a shared const-fn, evaluates to true; runtime functions
+    retain their recorded flag. Only the compiler marker is erased, never a user call's effects. *)
+let lower_check_queries files =
+  let callers = Hashtbl.create 31 in
+  let collect =
+    object
+      inherit [_] iter as super
+      method! visit_DFunction _ _ _ _ _ _ caller _ body = super#visit_expr_w caller body
+
+      method! visit_EApp ((caller, _) as env) callee arguments =
+        (match callee.node with
+        | EQualified lid ->
+            Hashtbl.replace callers lid
+              (caller :: Option.value ~default:[] (Hashtbl.find_opt callers lid))
+        | _ -> ());
+        super#visit_EApp env callee arguments
+    end
+  in
+  collect#visit_files Builtin.const_eval_check.name files;
+  let dependent = ref (Krml.Idents.LidSet.singleton Builtin.const_eval_check.name) in
+  let pending = Queue.create () in
+  Queue.add Builtin.const_eval_check.name pending;
+  while not (Queue.is_empty pending) do
+    let callee = Queue.take pending in
+    List.iter
+      (fun caller ->
+        if not (Krml.Idents.LidSet.mem caller !dependent) then begin
+          dependent := Krml.Idents.LidSet.add caller !dependent;
+          Queue.add caller pending
+        end)
+      (Option.value ~default:[] (Hashtbl.find_opt callers callee))
+  done;
+  let visitor =
+    object (self)
+      inherit [_] map as super
+
+      method! visit_DGlobal _ flags name n typ body =
+        DGlobal (flags, name, n, typ, self#visit_expr_w true body)
+
+      method! visit_DFunction _ cc flags n_cgs n typ name arguments body =
+        super#visit_DFunction false cc flags n_cgs n typ name arguments body
+
+      method! visit_expr ((constant_context, _) as env) expression =
+        let expression = super#visit_expr env expression in
+        match expression.node with
+        | EApp ({ node = EQualified lid; _ }, [ runtime ]) when lid = Builtin.const_eval_check.name
+          ->
+            if constant_context then
+              { expression with node = EBool true }
+            else
+              runtime
+        | EApp ({ node = EQualified lid; _ }, _)
+          when constant_context && Krml.Idents.LidSet.mem lid !dependent ->
+            failwith
+              ("Cannot expand a const-eval-dependent initializer call: "
+              ^ String.concat "." (fst lid @ [ snd lid ]))
+        | _ -> expression
+    end
+  in
+  visitor#visit_files false files
+
 (* Target cleanups invoked from bin/main.ml *)
 
 (** Discarding a unit result is evaluation, not erasure of the expression that produced it. After
@@ -2217,6 +2279,34 @@ let remove_discriminant_reads (map : Krml.DataTypes.map) files =
     calls, so this pass never pretends to evaluate loops or synthesize missing external bodies. *)
 let inline_global_initializer_calls files =
   let open Krml in
+  (* Re-express early returns in a candidate template, not in its runtime declaration.
+     Continuations stay in their original scope and execute on fallthrough paths only. *)
+  let rec value_body expression continuation =
+    match expression.node with
+    | EReturn value -> value
+    | ESequence expressions ->
+        let rec sequence = function
+          | [] -> Option.value ~default:Helpers.eunit continuation
+          | [ last ] -> value_body last continuation
+          | first :: rest -> value_body first (Some (sequence rest))
+        in
+        sequence expressions
+    | EIfThenElse (condition, yes, no) ->
+        let yes = value_body yes continuation and no = value_body no continuation in
+        with_type yes.typ (EIfThenElse (condition, yes, no))
+    | ELet (binder, initial, body) ->
+        let body = value_body body (Option.map (DeBruijn.lift 1) continuation) in
+        with_type body.typ (ELet (binder, initial, body))
+    | _ ->
+        begin match continuation with
+        | None -> expression
+        | Some next ->
+            if Helpers.is_readonly_c_expression expression then
+              next
+            else
+              with_type next.typ (ESequence [ Helpers.with_unit (EIgnore expression); next ])
+        end
+  in
   (* Discard stores to local bookkeeping variables that are never read or borrowed. This only
      normalizes the candidate body used for constant expansion, not the runtime function. *)
   let without_unread_local_writes =
@@ -2290,6 +2380,7 @@ let inline_global_initializer_calls files =
   let bodies =
     Helpers.build_map files (fun map -> function
       | DFunction (_, _, 0, 0, _, lid, binders, body) ->
+          let body = value_body body None in
           let body = without_unread_local_writes#visit_expr_w () body in
           if not (imperative#visit_expr_w () body) then
             Hashtbl.add map lid (List.length binders, body)
