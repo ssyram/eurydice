@@ -2124,6 +2124,48 @@ let fixup_monomorphization_map map =
       Hashtbl.add Krml.MonomorphizationState.state (lid, ts, cgs) v)
     (List.of_seq (Hashtbl.to_seq Krml.MonomorphizationState.state))
 
+(** After datatype erasure, a DST wrapper may become an unsized slice. Its fat reference already
+    carries metadata, so the data-field pointer is still thin. Flatten the array-storage view to an
+    element pointer before backend normalization can mistake it for a second fat reference.
+    Array-view dereference/address pairs preserve their address without loading an element. *)
+let flatten_unsized_storage_pointers =
+  let slice = function
+    | TApp (lid, [ _ ]) -> lid = Builtin.derefed_slice
+    | _ -> false
+  in
+  let storage_pointer = function
+    | TBuf (base, _) -> slice base
+    | _ -> false
+  in
+  let zero = function
+    | { node = EConstant (_, "0") | EZeroForDeref _; _ } -> true
+    | _ -> false
+  in
+  object (self)
+    inherit [_] map as super
+
+    method! visit_TBuf () base const =
+      match base with
+      | TApp (lid, [ element ]) when lid = Builtin.derefed_slice ->
+          TBuf (self#visit_typ () element, const)
+      | _ -> super#visit_TBuf () base const
+
+    method! visit_expr (((), _) as env) expression =
+      let retained =
+        match expression.node with
+        | EAddrOf { node = EBufRead (pointer, index); typ; _ }
+          when slice typ && storage_pointer pointer.typ && zero index -> Some pointer
+        | EBufRead (pointer, index)
+          when slice expression.typ && storage_pointer pointer.typ && zero index -> Some pointer
+        | _ -> None
+      in
+      match retained with
+      | Some pointer ->
+          let pointer = self#visit_expr env pointer in
+          { pointer with meta = expression.meta @ pointer.meta }
+      | None -> super#visit_expr env expression
+  end
+
 (* Hoist comments to be attached to the nearest statement *)
 let float_comments files =
   let comments = ref [] in

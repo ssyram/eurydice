@@ -80,3 +80,6 @@
 --include=core::mem::forget
 --include=core::ptr
 --include=core::cmp
+--include=core::ffi::c_str::_::as_ptr
+--include=core::slice::_::as_ptr
+--include=core::slice::_::as_mut_ptr
