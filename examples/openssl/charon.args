@@ -76,3 +76,5 @@
 --include=core::ptr::null_mut
 --include=core::ptr::without_provenance
 --include=core::ptr::without_provenance_mut
+--include=core::ptr::metadata
+--include=core::mem::forget

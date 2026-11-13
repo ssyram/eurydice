@@ -326,6 +326,7 @@ Supported options:|}
     List.map (fun (name, decls) -> name, Eurydice.AstOfLlbc.preserve_addressed_globals decls) files
   in
   let files = Eurydice.Cleanup2.inline_global_initializer_values files in
+  let files = Eurydice.Cleanup2.remove_unit_ignores#visit_files () files in
   (* Macros stemming from globals -- FIXME why is this not Krml.AstToCStar.mk_macros_set? *)
   let files, macros = Eurydice.Cleanup2.build_macros files in
 

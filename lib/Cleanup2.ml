@@ -6,6 +6,34 @@ open Krml.PrintAst.Ops
 
 (* Target cleanups invoked from bin/main.ml *)
 
+(** Discarding a unit result is evaluation, not erasure of the expression that produced it. After
+    zero-sized datatype simplification, remove both ignore representations while preserving the
+    argument's effects and source metadata. Non-unit ignores retain their normal lowering. *)
+let remove_unit_ignores =
+  object
+    inherit [_] map as super
+
+    method! visit_expr (((), _) as env) expression =
+      let expression = super#visit_expr env expression in
+      let retained =
+        match expression.node with
+        | EIgnore value when value.typ = TUnit -> Some value
+        | EApp
+            ( {
+                node =
+                  ETApp
+                    ({ node = EQualified ([ "LowStar"; "Ignore" ], "ignore"); _ }, [], [], [ TUnit ]);
+                _;
+              },
+              [ value ] )
+          when value.typ = TUnit -> Some value
+        | _ -> None
+      in
+      match retained with
+      | Some value -> { value with meta = expression.meta @ value.meta }
+      | None -> expression
+  end
+
 (* A note on the various cleanup phases for arrays to preserve the semantics of Rust. Assume
    `struct S { y: [u32; 4] }`.
    ... pass by ref
