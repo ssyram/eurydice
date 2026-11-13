@@ -2812,11 +2812,25 @@ let unsigned_saturating_add (left : K.expr) (right : K.expr) =
               (K.EIfThenElse (mk_op_app Krml.Constant.Lt result [ lhs ], maximum, result))))
   | _ -> None
 
-(** Compute wrapped results and overflow flags for 8/16/32-bit integers using 64-bit arithmetic.
-    Signed products fit in int64; unsigned subtraction wraps in uint64 before narrowing. Return None
-    for unsupported types or operators, rather than applying overflowing signed C arithmetic. *)
+(** Compute wrapped results and overflow flags. Small integers use safe 64-bit intermediates; wide
+    and pointer-sized integers use runtime helpers with unsigned representation arithmetic. Return
+    None for unsupported types or operators, never overflowing signed C arithmetic. *)
 let checked_integer_arithmetic op (left : K.expr) (right : K.expr) result_type =
   match left.typ with
+  | K.TInt ((UInt64 | Int64 | SizeT | PtrdiffT) as width)
+    when left.typ = right.typ && List.mem op [ Krml.Constant.Add; Sub; Mult ] ->
+      let result_binder, wrapped = Krml.Helpers.mk_binding ~mut:true "wrapped" left.typ in
+      let overflow_binder, overflow = Krml.Helpers.mk_binding "overflow" K.TBool in
+      let builtin = Builtin.checked_arithmetic op width in
+      let address = K.with_type (K.TBuf (left.typ, false)) (K.EAddrOf wrapped) in
+      let call =
+        K.with_type K.TBool (K.EApp (Builtin.expr_of_builtin builtin, [ left; right; address ]))
+      in
+      let result = K.with_type result_type (K.ETuple [ wrapped; overflow ]) in
+      Some
+        (Krml.Helpers.nest
+           [ result_binder, K.with_type left.typ K.EAny; overflow_binder, call ]
+           result_type result)
   | K.TInt ((Int8 | Int16 | Int32 | UInt8 | UInt16 | UInt32) as width)
     when left.typ = right.typ
          && List.mem op [ Krml.Constant.Add; Krml.Constant.Sub; Krml.Constant.Mult ] ->

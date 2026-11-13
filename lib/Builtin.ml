@@ -517,6 +517,33 @@ let pointer_offset const =
     arg_names = [ "base"; "bytes" ];
   }
 
+(** Runtime checked arithmetic for wide and pointer-sized integers. Return the overflow flag and
+    store the wrapped result through a fresh local owned by the translator. *)
+let checked_arithmetic op (width : Krml.Constant.width) =
+  let kind =
+    match width with
+    | UInt64 -> "u64"
+    | Int64 -> "i64"
+    | SizeT -> "usize"
+    | PtrdiffT -> "isize"
+    | _ -> invalid_arg "checked_arithmetic width"
+  in
+  let operation =
+    match op with
+    | Krml.Constant.Add -> "add"
+    | Sub -> "sub"
+    | Mult -> "mul"
+    | _ -> invalid_arg "checked_arithmetic operator"
+  in
+  let scalar = K.TInt width in
+  {
+    name = [ "Eurydice" ], "checked_" ^ kind ^ "_" ^ operation;
+    typ = Krml.Helpers.fold_arrow [ scalar; scalar; K.TBuf (scalar, false) ] K.TBool;
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "left"; "right"; "wrapped" ];
+  }
+
 let box_new =
   {
     name = [ "Eurydice" ], "box_new";
@@ -1213,6 +1240,18 @@ let builtin_funcs =
     raw_eq;
     pointer_offset true;
     pointer_offset false;
+    checked_arithmetic Krml.Constant.Add UInt64;
+    checked_arithmetic Krml.Constant.Sub UInt64;
+    checked_arithmetic Krml.Constant.Mult UInt64;
+    checked_arithmetic Krml.Constant.Add Int64;
+    checked_arithmetic Krml.Constant.Sub Int64;
+    checked_arithmetic Krml.Constant.Mult Int64;
+    checked_arithmetic Krml.Constant.Add SizeT;
+    checked_arithmetic Krml.Constant.Sub SizeT;
+    checked_arithmetic Krml.Constant.Mult SizeT;
+    checked_arithmetic Krml.Constant.Add PtrdiffT;
+    checked_arithmetic Krml.Constant.Sub PtrdiffT;
+    checked_arithmetic Krml.Constant.Mult PtrdiffT;
     box_new;
     empty_array;
     replace;

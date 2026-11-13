@@ -58,7 +58,7 @@ using std::type_identity_t;
     }                                                                          \
   } while (0)
 
-// SIZEOF, ALIGNOF
+// POINTER BYTE OFFSETS
 
 /* Add a signed byte offset under Rust's in-bounds precondition. A zero offset
    preserves the original pointer, including null and zero-sized addresses. */
@@ -74,6 +74,59 @@ static inline const void *Eurydice_pointer_offset_const(const void *base,
 static inline void *Eurydice_pointer_offset_mut(void *base, ptrdiff_t bytes) {
   return (void *)Eurydice_pointer_offset_const(base, bytes);
 }
+
+// SIZEOF, ALIGNOF
+
+/* Checked integer operations return the overflow bit and write the wrapped
+   value. All result arithmetic is unsigned; signed bounds checks avoid
+   overflowing C operations. */
+#define EURYDICE_CHECKED_UNSIGNED(kind, type, maximum)                         \
+  static inline bool Eurydice_checked_##kind##_add(type a, type b,             \
+                                                   type *result) {             \
+    *result = a + b;                                                           \
+    return *result < a;                                                        \
+  }                                                                            \
+  static inline bool Eurydice_checked_##kind##_sub(type a, type b,             \
+                                                   type *result) {             \
+    *result = a - b;                                                           \
+    return a < b;                                                              \
+  }                                                                            \
+  static inline bool Eurydice_checked_##kind##_mul(type a, type b,             \
+                                                   type *result) {             \
+    *result = a * b;                                                           \
+    return b != 0 && a > (maximum) / b;                                        \
+  }
+
+#define EURYDICE_CHECKED_SIGNED(kind, type, unsigned_type, minimum, maximum)   \
+  static inline bool Eurydice_checked_##kind##_add(type a, type b,             \
+                                                   type *result) {             \
+    unsigned_type bits = (unsigned_type)a + (unsigned_type)b;                  \
+    memcpy(result, &bits, sizeof(bits));                                       \
+    return b > 0 ? a > (maximum) - b : b < 0 && a < (minimum) - b;             \
+  }                                                                            \
+  static inline bool Eurydice_checked_##kind##_sub(type a, type b,             \
+                                                   type *result) {             \
+    unsigned_type bits = (unsigned_type)a - (unsigned_type)b;                  \
+    memcpy(result, &bits, sizeof(bits));                                       \
+    return b > 0 ? a < (minimum) + b : b < 0 && a > (maximum) + b;             \
+  }                                                                            \
+  static inline bool Eurydice_checked_##kind##_mul(type a, type b,             \
+                                                   type *result) {             \
+    unsigned_type bits = (unsigned_type)a * (unsigned_type)b;                  \
+    memcpy(result, &bits, sizeof(bits));                                       \
+    if (a == 0 || b == 0)                                                      \
+      return false;                                                            \
+    if (a > 0)                                                                 \
+      return b > 0 ? a > (maximum) / b : b < (minimum) / a;                    \
+    return b > 0 ? a < (minimum) / b : b < (maximum) / a;                      \
+  }
+
+EURYDICE_CHECKED_UNSIGNED(u64, uint64_t, UINT64_MAX)
+EURYDICE_CHECKED_UNSIGNED(usize, size_t, SIZE_MAX)
+EURYDICE_CHECKED_SIGNED(i64, int64_t, uint64_t, INT64_MIN, INT64_MAX)
+EURYDICE_CHECKED_SIGNED(isize, ptrdiff_t, size_t, PTRDIFF_MIN, PTRDIFF_MAX)
+#undef EURYDICE_CHECKED_UNSIGNED
+#undef EURYDICE_CHECKED_SIGNED
 
 #define Eurydice_sizeof(t, _ret_t) sizeof(t)
 
