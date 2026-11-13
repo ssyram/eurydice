@@ -3096,6 +3096,17 @@ let constant_of_switch_case (case : C.constant_expr) =
   | CChar c -> UInt32, string_of_int (Uchar.to_int c)
   | _ -> failwith "Expected an integer or character switch case"
 
+(** Preserve the bottom-type control flow of a Rust never-returning call. Execute the translated
+    call once, including its side effects, and terminate if a C external violates that contract.
+    Existing abort expressions and ordinary returning statements are unchanged. *)
+let preserve_diverging_call (statement : C.statement_kind) (translated : K.expr) =
+  match statement with
+  | C.Call ({ dest = { ty = C.TNever; _ }; _ }, _) when translated.typ <> K.TAny ->
+      with_any
+        (K.ESequence
+           [ translated; with_any (K.EAbort (None, Some "never-returning call returned")) ])
+  | _ -> translated
+
 let variant_of_switch_case (case : C.constant_expr) =
   match case.kind with
   | CDiscriminant (_, variant_id) -> variant_id
@@ -3363,7 +3374,7 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
 
 and expression_of_statement (env : env) (ret_var : C.local_id) (s : C.statement) : K.expr =
   {
-    (expression_of_statement_kind env ret_var s.kind) with
+    (preserve_diverging_call s.kind (expression_of_statement_kind env ret_var s.kind)) with
     meta =
       (if !Options.comments then
          List.map (fun x -> K.CommentBefore x) s.comments_before
