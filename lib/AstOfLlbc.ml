@@ -3025,6 +3025,51 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
       | Some result -> result
       | None -> failwith "Unsupported checked integer arithmetic operand types"
       end
+  | BinaryOp (Cmp, o1, o2) ->
+      (* A three-way comparison must not subtract the operands: that can overflow. Bind each
+         operand once, then construct Ordering using its real declared variant names. *)
+      let left = expression_of_operand env o1 and right = expression_of_operand env o2 in
+      let result_type = typ_of_ty env expected_ty in
+      let variant name =
+        match expected_ty with
+        | C.TAdt { id; builtin = None; _ } ->
+            let decl = env.get_nth_type id in
+            begin match decl.kind with
+            | C.Enum variants ->
+                if
+                  not
+                    (List.exists
+                       (fun (v : C.variant) -> v.variant_name = name && v.fields = [])
+                       variants)
+                then
+                  fail "Cmp result is not a fieldless Ordering enum";
+                let lid = lid_of_name env decl.item_meta.name in
+                K.with_type result_type (K.EEnum (mk_enum_case lid name))
+            | _ -> fail "Cmp result is not an Ordering enum"
+            end
+        | _ -> fail "Unsupported Cmp result type"
+      in
+      let bound_left = K.with_type left.typ (K.EBound 1) in
+      let bound_right = K.with_type right.typ (K.EBound 0) in
+      let less = mk_op_app Krml.Constant.Lt bound_left [ bound_right ] in
+      let equal = mk_op_app Krml.Constant.Eq bound_left [ bound_right ] in
+      let result =
+        K.with_type result_type
+          (K.EIfThenElse
+             ( less,
+               variant "Less",
+               K.with_type result_type (K.EIfThenElse (equal, variant "Equal", variant "Greater"))
+             ))
+      in
+      K.with_type result_type
+        (K.ELet
+           ( Krml.Helpers.fresh_binder "cmp_left" left.typ,
+             left,
+             K.with_type result_type
+               (K.ELet
+                  ( Krml.Helpers.fresh_binder "cmp_right" right.typ,
+                    Krml.DeBruijn.lift 1 right,
+                    result )) ))
   | BinaryOp (op, o1, o2) ->
       mk_op_app (op_of_binop op) (expression_of_operand env o1) [ expression_of_operand env o2 ]
   | Repeat (operand, ty, len, _) ->

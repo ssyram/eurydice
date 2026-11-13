@@ -79,3 +79,4 @@
 --include=core::ptr::metadata
 --include=core::mem::forget
 --include=core::ptr
+--include=core::cmp
