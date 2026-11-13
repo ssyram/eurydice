@@ -3086,6 +3086,55 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
                   ( Krml.Helpers.fresh_binder "cmp_right" right.typ,
                     Krml.DeBruijn.lift 1 right,
                     result )) ))
+  | BinaryOp (((Eq | Ne) as op), o1, o2)
+    when let rec raw_pointer = function
+           | C.TRawPtr _ -> true
+           | C.TPattern (inner, _) -> raw_pointer inner
+           | _ -> false
+         in
+         raw_pointer (ty_of_operand o1) ->
+      (* Raw-pointer equality compares addresses and, for wide pointers, metadata. KaRaMeL's
+         polymorphic comparison already lowers buffer equality to C pointer equality and
+         recursively compares the fields of wide-pointer representations. *)
+      let left = expression_of_operand env o1 and right = expression_of_operand env o2 in
+      let comparison =
+        if op = Eq then
+          Krml.Constant.PEq
+        else
+          Krml.Constant.PNeq
+      in
+      let compare comparison left right =
+        let typ = Krml.Helpers.fold_arrow [ left.K.typ; left.typ ] K.TBool in
+        K.with_type K.TBool
+          (K.EApp (K.with_type typ (K.EPolyComp (comparison, left.typ)), [ left; right ]))
+      in
+      begin match left.typ with
+      | K.TBuf _ -> compare comparison left right
+      | K.TApp (lid, [ base; metadata ]) when is_dst_ref lid ->
+          let left_binder, left_value = Krml.Helpers.mk_binding "raw_left" left.typ in
+          let right_binder, right_value = Krml.Helpers.mk_binding "raw_right" right.typ in
+          let field name typ value = K.with_type typ (K.EField (value, name)) in
+          let pointer_type = K.TBuf (base, lid = Builtin.dst_ref_shared) in
+          let pointers =
+            compare Krml.Constant.PEq
+              (field "ptr" pointer_type left_value)
+              (field "ptr" pointer_type right_value)
+          in
+          let lengths =
+            compare Krml.Constant.PEq
+              (field "meta" metadata left_value)
+              (field "meta" metadata right_value)
+          in
+          let equal = mk_op_app Krml.Constant.And pointers [ lengths ] in
+          let result =
+            if op = Eq then
+              equal
+            else
+              mk_op_app Krml.Constant.Not equal []
+          in
+          Krml.Helpers.nest [ left_binder, left; right_binder, right ] K.TBool result
+      | _ -> fail "Unsupported raw-pointer comparison representation"
+      end
   | BinaryOp (op, o1, o2) ->
       mk_op_app (op_of_binop op) (expression_of_operand env o1) [ expression_of_operand env o2 ]
   | Repeat (operand, ty, len, _) ->
