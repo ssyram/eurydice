@@ -34,6 +34,33 @@ let remove_unit_ignores =
       | None -> expression
   end
 
+(** Layout queries for unit must precede its C placeholder representation. Datatype simplification
+    also turns zero-sized aggregates into unit; their size is zero, not the size of a C pointer.
+    Only fold a literal unit argument, so this cleanup never discards argument effects. *)
+let reduce_unit_layout_queries =
+  object
+    inherit [_] map as super
+
+    method! visit_expr (((), _) as env) expression =
+      let expression = super#visit_expr env expression in
+      match expression.node with
+      | EApp
+          ( { node = ETApp ({ node = EQualified ([ "Eurydice" ], name); _ }, [], [], [ TUnit ]); _ },
+            [ { node = EUnit; _ } ] )
+        when name = "sizeof" || name = "alignof" ->
+          let value =
+            with_type (TInt SizeT)
+              (EConstant
+                 ( SizeT,
+                   if name = "sizeof" then
+                     "0"
+                   else
+                     "1" ))
+          in
+          { expression with node = value.node }
+      | _ -> expression
+  end
+
 (* A note on the various cleanup phases for arrays to preserve the semantics of Rust. Assume
    `struct S { y: [u32; 4] }`.
    ... pass by ref

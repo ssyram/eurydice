@@ -912,10 +912,14 @@ and expression_of_constant_value env (constant : C.constant_expr_kind) : K.expr 
       K.(with_type (TInt w) (EConstant (w, float_value)))
   | CSizeOf ty ->
       let ty = typ_of_ty env ty in
-      K.(with_type (TInt SizeT) (EApp (Builtin.(expr_of_builtin_t sizeof [ ty ]), [])))
+      K.(
+        with_type (TInt SizeT)
+          (EApp (Builtin.(expr_of_builtin_t sizeof [ ty ]), [ Krml.Helpers.eunit ])))
   | CAlignOf ty ->
       let ty = typ_of_ty env ty in
-      K.(with_type (TInt SizeT) (EApp (Builtin.(expr_of_builtin_t alignof [ ty ]), [])))
+      K.(
+        with_type (TInt SizeT)
+          (EApp (Builtin.(expr_of_builtin_t alignof [ ty ]), [ Krml.Helpers.eunit ])))
   | constant -> failwith ("Unsupported constant value: " ^ C.show_constant_expr_kind constant)
 
 and expression_of_const_generic env (cg : C.constant_expr) =
@@ -928,6 +932,13 @@ and expression_of_const_generic env (cg : C.constant_expr) =
     Unsupported aggregate kinds are rejected rather than given an invented representation. *)
 and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
   match constant.kind, constant.ty with
+  | (CSizeOf _ | CAlignOf _), _ ->
+      let value = expression_of_constant_value env constant.kind in
+      let typ = typ_of_ty env constant.ty in
+      if typ = value.K.typ then
+        value
+      else
+        K.with_type typ (K.ECast (value, typ))
   | CArray values, (TArray (elem, _, _) | TSlice (elem, _)) ->
       let values = List.map (expression_of_typed_constant env) values in
       let array =
@@ -1157,6 +1168,39 @@ let rec expression_of_place (env : env) (p : C.place) : K.expr =
       (* L.log "AstOfLlbc" "e=%a\nty=%s\npe=%s\n" pexpr sub_e (C.show_ty sub_place.ty) *)
       (*   (C.show_projection_elem pe); *)
       match pe, sub_place, sub_place.ty with
+      | Offset (offset, in_bounds, _, _), _, _ ->
+          let base =
+            match sub_place.kind with
+            | PlaceProjection (pointer, C.Deref) -> expression_of_place env pointer
+            | _ ->
+                let value = expression_of_place env sub_place in
+                K.with_type (K.TBuf (value.typ, false)) (K.EAddrOf value)
+          in
+          let const =
+            match base.typ with
+            | K.TBuf (_, const) -> const
+            | _ -> fail "Offset projection requires a sized base pointer"
+          in
+          let offset = expression_of_projection_operand env offset in
+          let result_type = typ_of_ty env p.ty in
+          let pointer_type = K.TBuf (result_type, const) in
+          let pointer =
+            if in_bounds then
+              let builtin = Builtin.pointer_offset const in
+              let void_pointer = K.TBuf (Builtin.c_void_t, const) in
+              let address = K.with_type void_pointer (K.ECast (base, void_pointer)) in
+              let bytes = K.with_type (K.TInt PtrdiffT) (K.ECast (offset, K.TInt PtrdiffT)) in
+              let function_ = K.with_type builtin.typ (K.EQualified builtin.name) in
+              let result = K.with_type void_pointer (K.EApp (function_, [ address; bytes ])) in
+              K.with_type pointer_type (K.ECast (result, pointer_type))
+            else
+              let address = K.with_type (K.TInt SizeT) (K.ECast (base, K.TInt SizeT)) in
+              let bytes = K.with_type (K.TInt SizeT) (K.ECast (offset, K.TInt SizeT)) in
+              let addition = Krml.Helpers.mk_op Krml.Constant.Add (K.TInt SizeT) in
+              let result = K.with_type (K.TInt SizeT) (K.EApp (addition, [ address; bytes ])) in
+              K.with_type pointer_type (K.ECast (result, pointer_type))
+          in
+          K.with_type result_type (K.EBufRead (pointer, Krml.Helpers.zero_usize))
       | ProjIndex (offset, from_end), _, _ ->
           let buffer, elem_t, len = buffer_of_place env sub_place in
           let offset = expression_of_projection_operand env offset in
@@ -1333,6 +1377,8 @@ and expression_of_projection_operand (env : env) (operand : C.operand) : K.expr 
   match operand with
   | Copy p | Move p -> expression_of_place env p
   | Constant { kind = CVar var; _ } -> expression_of_cg_var_id env (C.expect_free_var var)
+  | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
+      expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
 let expression_of_place (env : env) (p : C.place) : K.expr =
@@ -2382,6 +2428,8 @@ let expression_of_operand (env : env) (op : C.operand) : K.expr =
             (Charon.Print.operand_to_string env.format_env op)
     end
   | Constant { kind = CAdt _; ty } when Charon.TypesUtils.ty_is_unit ty -> K.with_type TUnit K.EUnit
+  | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
+      expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
 let is_str env var_id =

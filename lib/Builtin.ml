@@ -229,7 +229,7 @@ let get_128_op (kind, op) : K.expr = expr_of_builtin @@ Op128Map.find (kind, op)
 let sizeof =
   {
     name = [ "Eurydice" ], "sizeof";
-    typ = Krml.Helpers.fold_arrow [] (TInt SizeT);
+    typ = Krml.Helpers.fold_arrow [ TUnit ] (TInt SizeT);
     n_type_args = 1;
     cg_args = [];
     arg_names = [];
@@ -240,7 +240,7 @@ let sizeof =
 let alignof =
   {
     name = [ "Eurydice" ], "alignof";
-    typ = Krml.Helpers.fold_arrow [] (TInt SizeT);
+    typ = Krml.Helpers.fold_arrow [ TUnit ] (TInt SizeT);
     n_type_args = 1;
     cg_args = [];
     arg_names = [];
@@ -487,6 +487,23 @@ let raw_eq =
     n_type_args = 1;
     cg_args = [];
     arg_names = [ "left"; "right" ];
+  }
+
+(** Add a signed byte offset within the original Rust allocation, retaining pointer mutability. The
+    C helpers preserve a zero offset even for null or zero-sized-object addresses. *)
+let pointer_offset const =
+  let pointer = K.TBuf (c_void_t, const) in
+  {
+    name =
+      ( [ "Eurydice" ],
+        if const then
+          "pointer_offset_const"
+        else
+          "pointer_offset_mut" );
+    typ = Krml.Helpers.fold_arrow [ pointer; K.TInt PtrdiffT ] pointer;
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "base"; "bytes" ];
   }
 
 let box_new =
@@ -1182,6 +1199,8 @@ let builtin_funcs =
     range_step_by_iterator_next;
     black_box;
     raw_eq;
+    pointer_offset true;
+    pointer_offset false;
     box_new;
     empty_array;
     replace;

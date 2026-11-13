@@ -1,7 +1,9 @@
 #pragma once
 
 #include <inttypes.h>
+#include <stdalign.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,9 +60,24 @@ using std::type_identity_t;
 
 // SIZEOF, ALIGNOF
 
-#define Eurydice_sizeof(t) sizeof(t)
+/* Add a signed byte offset under Rust's in-bounds precondition. A zero offset
+   preserves the original pointer, including null and zero-sized addresses. */
+static inline const void *Eurydice_pointer_offset_const(const void *base,
+                                                        ptrdiff_t bytes) {
+  if (bytes == 0)
+    return base;
+  return (const uint8_t *)base + bytes;
+}
 
-#define Eurydice_alignof(t) alignof(t)
+/* Mutable counterpart of the byte-offset helper; the input grants write access.
+ */
+static inline void *Eurydice_pointer_offset_mut(void *base, ptrdiff_t bytes) {
+  return (void *)Eurydice_pointer_offset_const(base, bytes);
+}
+
+#define Eurydice_sizeof(t, _ret_t) sizeof(t)
+
+#define Eurydice_alignof(t, _ret_t) alignof(t)
 
 // SLICES, ARRAYS, ETC.
 
