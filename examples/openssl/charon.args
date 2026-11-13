@@ -68,3 +68,7 @@
 --include=core::num::_::to_ne_bytes
 --include=core::num::_::to_be
 --include=core::num::_::swap_bytes
+--include=core::option
+--include=core::result
+--opaque=core::result::_::unwrap
+--opaque=core::result::_::expect
