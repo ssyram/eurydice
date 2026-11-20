@@ -88,3 +88,8 @@
 --include=core::ffi::c_str::_::to_bytes_with_nul
 --include=core::slice::_::is_empty
 --include=core::hint::assert_unchecked
+--include=core::str::_::len
+--include=core::str::_::is_empty
+--include=core::str::_::as_ptr
+--include=core::str::_::as_bytes
+--include=core::net::ip_addr::_::octets
