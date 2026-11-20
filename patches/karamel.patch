@@ -1,0 +1,83 @@
+diff --git a/lib/CStarToC11.ml b/lib/CStarToC11.ml
+index e56f1fc6..63cb8611 100644
+--- a/lib/CStarToC11.ml
++++ b/lib/CStarToC11.ml
+@@ -1323,15 +1323,17 @@ let wrap_verbatim lid flags d =
+     [] @
+   []
+ 
+-let enum_as_macros cases =
+-  (* Since enums do not support arithmetic operations, we have no issues with
+-    integer promotion and need not concern ourselves with suffixes or e.g. a
+-    constant being promoted to a large signed type unintentionally. *)
++(** Render discriminants as constants of the selected enum representation. Large decimal
++    literals need a suffix, and signed minima need the same treatment as ordinary C constants. *)
++let enum_as_macros width cases =
++  let literal value =
++    KPrint.bsprintf "%a" (PrintCommon.printf_of_pprint (PrintC.p_constant width)) (Z.to_string value)
++  in
+   let lines: string list = List.mapi (fun i (c, v) ->
+     match v with
+     | None -> KPrint.bsprintf "#define %s %d" c i
+     | Some v ->
+-        KPrint.bsprintf "#define %s %s" c (Z.to_string v)
++        KPrint.bsprintf "#define %s %s" c (literal v)
+   ) cases in
+   String.concat "\n" lines
+ 
+@@ -1498,19 +1500,19 @@ let mk_type_or_external m (w: where) ?(is_inline_static=false) (d: decl): C.decl
+                 K.UInt32
+               else if Z.(geq min_value zero && leq max_value (of_string "0xffffffffffffffff")) then
+                 K.UInt64
+-              else if Z.(geq min_value (of_string "-0x7e") && leq max_value (of_string "0x7f")) then
++              else if Z.(geq min_value (of_string "-0x80") && leq max_value (of_string "0x7f")) then
+                 K.Int8
+-              else if Z.(geq min_value (of_string "-0x7ffe") && leq max_value (of_string "0x7fff")) then
++              else if Z.(geq min_value (of_string "-0x8000") && leq max_value (of_string "0x7fff")) then
+                 K.Int16
+-              else if Z.(geq min_value (of_string "-0x7ffffffe") && leq max_value (of_string "0x7fffffff")) then
++              else if Z.(geq min_value (of_string "-0x80000000") && leq max_value (of_string "0x7fffffff")) then
+                 K.Int32
+-              else if Z.(geq min_value (of_string "-0x7ffffffffffffffe") && leq max_value (of_string "0x7fffffffffffffff")) then
++              else if Z.(geq min_value (of_string "-0x8000000000000000") && leq max_value (of_string "0x7fffffffffffffff")) then
+                 K.Int64
+               else
+                 failwith "TODO: support for negative enum values"
+             in
+             let cases = List.map (fun (lid, v) -> to_c_name m (lid, Other), v) cases in
+-            wrap_verbatim name flags (Text (enum_as_macros cases)) @
++            wrap_verbatim name flags (Text (enum_as_macros t cases)) @
+             let qs, spec, decl = mk_spec_and_declarator_t m name (Int t) in
+             [ Decl ([], (qs, spec, None, Some Typedef, { maybe_unused = false; target = None }, [ decl, None, None ]))]
+         | _ ->
+diff --git a/lib/DataTypes.ml b/lib/DataTypes.ml
+index 71c6f17d..e58d6210 100644
+--- a/lib/DataTypes.ml
++++ b/lib/DataTypes.ml
+@@ -1207,11 +1207,25 @@ let debug_map map =
+ (* Seventh step: remove casts to struct types ... not supported by the C
+  * compiler. *)
+ let remove_non_scalar_casts = object (self)
+-  inherit [_] map
++  inherit [_] map as super
++
++  val mutable enum_names = Idents.LidSet.empty
++
++  (* Enum names remain qualified scalar types, unlike aggregate names. Keep their casts so
++     a numeric source does not become an ill-typed enum expression after datatype lowering. *)
++  method! visit_files env files =
++    enum_names <- List.fold_left (fun names (_, declarations) ->
++      List.fold_left (fun names -> function
++        | DType (name, _, _, _, Enum _) -> Idents.LidSet.add name names
++        | _ -> names
++      ) names declarations
++    ) Idents.LidSet.empty files;
++    super#visit_files env files
+ 
+   method! visit_ECast (env, t) e t_dest =
+     let e = self#visit_expr_w env e in
+     match t_dest with
++    | TQualified lid when Idents.LidSet.mem lid enum_names -> ECast (e, t_dest)
+     | TQualified lid ->
+         (* Type abbreviations have been inlined at this stage. If an lid
+          * remains, it's a scalar type. *)

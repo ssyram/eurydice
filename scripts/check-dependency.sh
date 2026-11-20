@@ -23,6 +23,25 @@ if [[ "$2" == "--force" ]]; then
     FORCE=1
 fi
 
+# A published dependency revision can require a versioned local patch. Check the complete
+# patch in reverse before accepting the dependency; --force may apply it, but never overwrites
+# incompatible local edits. Other dependencies without a patch keep their existing behavior.
+DEPENDENCY_PATCH="$(pwd)/patches/$PROJECT.patch"
+ensure_dependency_patch() {
+    if [[ ! -f "$DEPENDENCY_PATCH" ]]; then
+        return 0
+    fi
+    if git apply --reverse --check "$DEPENDENCY_PATCH" >/dev/null 2>&1; then
+        return 0
+    fi
+    if [[ "$FORCE" != "1" ]]; then
+        echo 'Error: `'$PROJECT'` is missing the source patch required by this Eurydice revision.'
+        echo 'Apply patches/'$PROJECT'.patch in that dependency, or run `make setup-'$PROJECT'`.'
+        return 1
+    fi
+    git apply --check "$DEPENDENCY_PATCH" && git apply "$DEPENDENCY_PATCH"
+}
+
 if !which jq 2> /dev/null 1>&2; then
     echo 'Error: `jq` not found. Please install the `jq` command-line utility.'
     exit 1
@@ -39,7 +58,7 @@ rebuild() {
             if ! $has_nix; then
               opam install --deps-only .
             fi
-            make lib/Version.ml lib/AutoConfig.ml
+            make lib/Version.ml
         ;;
         charon)
             if $has_nix; then
@@ -76,9 +95,10 @@ if [ -e "./$PROJECT" ]; then
     ACTUAL_COMMIT="$(git rev-parse HEAD)"
     if [[ "$ACTUAL_COMMIT" != "$PINNED_COMMIT" ]]; then
         if [[ "$FORCE" == "1" ]]; then
-            git fetch origin && git checkout "$PINNED_COMMIT" && rebuild
-            exit 0
+            git fetch origin && git checkout "$PINNED_COMMIT" && ensure_dependency_patch && rebuild "$PROJECT"
+            exit $?
         elif [[ "$IS_SYMLINK" == "1" ]]; then
+            ensure_dependency_patch || exit 1
             echo 'Warning: `'"$PROJECT"'` commit ('"$ACTUAL_COMMIT"') is not the pinned commit ('"$PINNED_COMMIT"').'
             exit 0
         else
@@ -90,14 +110,15 @@ if [ -e "./$PROJECT" ]; then
     fi
 
     if [[ "$FORCE" == "1" ]]; then
-        rebuild
-        exit 0
+        ensure_dependency_patch && rebuild "$PROJECT"
+        exit $?
     fi
+    ensure_dependency_patch || exit 1
 else
     if [[ "$FORCE" == "1" ]]; then
         git clone "$REPO_URL"
-        cd "$PROJECT" && git checkout "$PINNED_COMMIT" && rebuild $PROJECT
-        exit 0
+        cd "$PROJECT" && git checkout "$PINNED_COMMIT" && ensure_dependency_patch && rebuild "$PROJECT"
+        exit $?
     else
         echo 'Error: `'$PROJECT'` not found. Please clone the '$PROJECT' repository into `./'$PROJECT'`,'\
             'or make a symlink to an existing clone of '$PROJECT':'
