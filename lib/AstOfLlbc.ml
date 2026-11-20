@@ -2714,15 +2714,25 @@ let representation_wrapper_transmute env operand destination =
       in
       wrap [] destination)
 
-(** Copy the object representation between fixed-width integers and equal-sized byte arrays. Fresh
-    locals keep evaluation single-shot and avoid aliasing violations. This runtime lowering
-    deliberately does not pretend that memcpy is a C static constant expression. *)
+(** Copy the object representation between sized integers and equal-sized byte arrays. Fresh locals
+    keep evaluation single-shot and avoid aliasing violations. This runtime lowering deliberately
+    does not pretend that memcpy is a C static constant expression. *)
 let byte_array_transmute env operand destination =
+  let target_pointer_bytes () =
+    match
+      List.map
+        (fun (_, (info : C.target_info)) -> info.target_pointer_size)
+        env.crate.target_information
+    with
+    | size :: rest when size > 0 && List.for_all (( = ) size) rest -> Some size
+    | _ -> None
+  in
   let scalar_size = function
     | C.TScalar (C.TInteger _) as ty ->
         begin match typ_of_ty env ty with
         | K.TInt ((UInt8 | UInt16 | UInt32 | UInt64 | Int8 | Int16 | Int32 | Int64) as width) ->
             Some (Krml.Constant.bytes_of_width width)
+        | K.TInt (SizeT | PtrdiffT) -> target_pointer_bytes ()
         | _ -> None
         end
     | _ -> None

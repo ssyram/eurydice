@@ -116,3 +116,9 @@
 --include=core::str::traits
 --include=core::slice::cmp
 --include=core::ffi::c_str
+--include=core::str::converts
+--include=core::str::validations
+--include=core::num::_::is_power_of_two
+--include=core::num::_::repeat_u8
+--include=core::num::_::is_multiple_of
+--include=core::num::_::from_ne_bytes
