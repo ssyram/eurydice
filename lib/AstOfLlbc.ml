@@ -564,25 +564,27 @@ let ty_re_polymorphize res_ty cgs ty_args =
         K.TPoly ({ K.n = ts.n + n; n_cgs = ts.n_cgs + n_cgs }, t)
     | _ -> K.TPoly ({ K.n; n_cgs }, res_ty)
 
-(* From monomorphized codes `name::<A, B, C>` to the original generic expression.
-   Work by turning the `EQualified` into `ETApp` with the appropriate type
-   Or, if no generics, leave as is.
-*)
-let re_polymorphize expr =
-  object
-    inherit [_] Krml.Ast.map
-
-    method! visit_EQualified ((), ty) full_name =
-      try
-        let name, cgs, ts, fn_ptrs = Hashtbl.find lid_full_generic full_name in
-        if cgs = [] && ts = [] then
-          EQualified full_name
-        else
-          ETApp (K.with_type (ty_re_polymorphize ty cgs ts) (K.EQualified name), cgs, fn_ptrs, ts)
-      with Not_found -> EQualified full_name
-  end
-    #visit_expr_w
-    () expr
+(** Recover the generic call head for pattern matching, without rewriting argument values. Captured
+    arguments remain executable expressions referring to their actual monomorphic implementations;
+    recursively rewriting them can introduce undefined generic functions. *)
+let rec re_polymorphize expr =
+  let node =
+    match expr.K.node with
+    | K.EQualified full_name ->
+        begin match Hashtbl.find_opt lid_full_generic full_name with
+        | Some (name, cgs, ts, fn_ptrs) when cgs <> [] || ts <> [] ->
+            K.ETApp
+              ( K.with_type (ty_re_polymorphize expr.typ cgs ts) (K.EQualified name),
+                cgs,
+                fn_ptrs,
+                ts )
+        | _ -> expr.node
+        end
+    | K.EApp (callee, arguments) -> K.EApp (re_polymorphize callee, arguments)
+    | K.ETApp (callee, cgs, fn_ptrs, ts) -> K.ETApp (re_polymorphize callee, cgs, fn_ptrs, ts)
+    | _ -> expr.node
+  in
+  { expr with node }
 
 (* get the charon name without the last PeMonomorphized, used for match blocklist *)
 let pure_c_name (name : C.name) =
