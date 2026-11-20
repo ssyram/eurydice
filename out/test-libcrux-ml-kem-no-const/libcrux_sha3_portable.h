@@ -1827,10 +1827,10 @@ libcrux_sha3_generic_keccak_xof_KeccakXofState_55;
 
 #define LIBCRUX_SHA3_SHA3_512_DIGEST_SIZE ((size_t)64U)
 
-#define libcrux_sha3_Algorithm_Sha224 1
-#define libcrux_sha3_Algorithm_Sha256 2
-#define libcrux_sha3_Algorithm_Sha384 3
-#define libcrux_sha3_Algorithm_Sha512 4
+#define libcrux_sha3_Algorithm_Sha224 1U
+#define libcrux_sha3_Algorithm_Sha256 2U
+#define libcrux_sha3_Algorithm_Sha384 3U
+#define libcrux_sha3_Algorithm_Sha512 4U
 
 typedef uint8_t libcrux_sha3_Algorithm;
 

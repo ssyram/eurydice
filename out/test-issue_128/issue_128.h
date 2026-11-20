@@ -23,8 +23,8 @@ with const generics
 */
 typedef struct Eurydice_arr_bb_s { uint8_t data[0U]; } Eurydice_arr_bb;
 
-#define issue_128_E_A 1
-#define issue_128_E_B 2
+#define issue_128_E_A 1U
+#define issue_128_E_B 2U
 
 typedef uint8_t issue_128_E;
 

@@ -15,8 +15,8 @@
 extern "C" {
 #endif
 
-#define issue_123_E_One 1
-#define issue_123_E_Five 5
+#define issue_123_E_One 1U
+#define issue_123_E_Five 5U
 
 typedef uint8_t issue_123_E;
 
