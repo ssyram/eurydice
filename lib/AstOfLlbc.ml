@@ -3811,9 +3811,60 @@ let partial_eq_forwarder env (decl : C.fun_decl) =
               None)
   | _ -> None
 
+(** Identify standard slice constructors by rustc's diagnostic item, not by a mono symbol or
+    concrete element type. References require the caller's unsafe validity contract; raw slices
+    additionally permit null and other non-dereferenceable data pointers. *)
+let is_slice_constructor (decl : C.fun_decl) =
+  match decl.item_meta.diagnostic_item with
+  | Some
+      ( "slice_from_raw_parts"
+      | "slice_from_raw_parts_mut"
+      | "ptr_slice_from_raw_parts"
+      | "ptr_slice_from_raw_parts_mut" ) -> true
+  | _ -> false
+
+(** Reconstruct the data/length representation for every element type, including first-class
+    function uses. Do not pull implementation-only Pointee associated types into a plain slice.
+    Optional diagnostic panics for callers violating unsafe preconditions are not emulated. *)
+let slice_constructor_definition env (decl : C.fun_decl) =
+  let env = { env with generic_params = decl.generics } in
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  match output, inputs with
+  | K.TApp (lid, [ element; K.TInt SizeT ]), [ data_type; K.TInt SizeT ]
+    when is_dst_ref lid && scheme.n_cgs = 0 ->
+      let const = lid = Builtin.dst_ref_shared in
+      let pointer_type = K.TBuf (element, const) in
+      let data = K.with_type data_type (K.EBound 1) in
+      let data =
+        if data_type = pointer_type then
+          data
+        else
+          K.with_type pointer_type (K.ECast (data, pointer_type))
+      in
+      let length = K.with_type (K.TInt SizeT) (K.EBound 0) in
+      let body = K.with_type output (K.EFlat [ Some "ptr", data; Some "meta", length ]) in
+      K.DFunction
+        ( None,
+          flags_of_meta decl.item_meta,
+          0,
+          scheme.n,
+          output,
+          lid_of_name env decl.item_meta.name,
+          [
+            Krml.Helpers.fresh_binder "data" data_type;
+            Krml.Helpers.fresh_binder "length" (K.TInt SizeT);
+          ],
+          body )
+  | _ ->
+      fail "Unsupported standard slice constructor signature: %s"
+        (string_of_name env decl.item_meta.name)
+
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
   | IdFun id when is_assert_failed env (env.get_nth_function id).item_meta.name -> None
+  | IdFun id when is_slice_constructor (env.get_nth_function id) ->
+      Some (slice_constructor_definition env (env.get_nth_function id))
   | IdType id
     when match (env.get_nth_type id).src with
          | BuiltinType _ -> true
