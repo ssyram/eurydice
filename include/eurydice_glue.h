@@ -75,6 +75,17 @@ static inline void *Eurydice_pointer_offset_mut(void *base, ptrdiff_t bytes) {
   return (void *)Eurydice_pointer_offset_const(base, bytes);
 }
 
+// BYTE COMPARISON
+
+/* Rust compare_bytes observes unsigned bytes and specifies only the result's
+   sign. Avoid calling memcmp for an empty region; each argument is still
+   evaluated once by the ordinary function call. */
+static inline int32_t Eurydice_compare_bytes(const uint8_t *left,
+                                             const uint8_t *right,
+                                             size_t count) {
+  return count == 0 ? 0 : (int32_t)memcmp(left, right, count);
+}
+
 // BIT COUNTS
 
 #if defined(__GNUC__) || defined(__clang__)

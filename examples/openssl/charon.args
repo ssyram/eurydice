@@ -113,3 +113,5 @@
 --include=foreign_types
 --include=foreign_types_shared
 --include=bitflags
+--include=core::str::traits
+--include=core::slice::cmp

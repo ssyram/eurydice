@@ -3772,6 +3772,12 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
       let intrinsic =
         match intrinsic_name env fn_ptr, args with
         | Some "ctpop", [ operand ] -> population_count env operand dest.ty
+        | Some "compare_bytes", [ left; right; count ] ->
+            Some
+              (K.with_type (K.TInt Int32)
+                 (K.EApp
+                    ( Builtin.expr_of_builtin Builtin.compare_bytes,
+                      List.map (expression_of_operand env) [ left; right; count ] )))
         | Some "assert_inhabited", [] -> assert_inhabited env fn_ptr
         | Some "copy_nonoverlapping", operands -> intrinsic_copy_nonoverlapping env fn_ptr operands
         | Some (("size_of" | "align_of") as query), [] ->

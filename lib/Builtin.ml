@@ -6,7 +6,12 @@ end
     be skipped. This is used by main.ml *)
 let skip =
   Krml.Idents.LidSet.of_list
-    [ [ "Eurydice" ], "assert"; [ "Eurydice" ], "bit_count64"; [], "UNIT_METADATA" ]
+    [
+      [ "Eurydice" ], "assert";
+      [ "Eurydice" ], "bit_count64";
+      [ "Eurydice" ], "compare_bytes";
+      [], "UNIT_METADATA";
+    ]
 
 (** 2. Internal types; this is the equivalent of an abstract type *)
 
@@ -555,6 +560,17 @@ let bit_count64 =
     n_type_args = 0;
     cg_args = [];
     arg_names = [ "bits" ];
+  }
+
+(** Compare equal-length byte regions lexicographically, retaining only the sign contract. *)
+let compare_bytes =
+  let pointer = K.TBuf (K.TInt UInt8, true) in
+  {
+    name = [ "Eurydice" ], "compare_bytes";
+    typ = Krml.Helpers.fold_arrow [ pointer; pointer; K.TInt SizeT ] (K.TInt Int32);
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "left"; "right"; "count" ];
   }
 
 let box_new =
@@ -1285,6 +1301,14 @@ let builtin_funcs =
 
 let builtin_defined_funcs =
   [
+    K.DExternal
+      ( None,
+        [ Krml.Common.Private ],
+        0,
+        0,
+        compare_bytes.name,
+        compare_bytes.typ,
+        compare_bytes.arg_names );
     K.DExternal
       ( None,
         [ Krml.Common.Private; Macro ],
