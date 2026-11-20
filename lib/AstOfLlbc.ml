@@ -2916,6 +2916,46 @@ let rec intrinsic_layout_query env align ty =
         mk_op_app Krml.Constant.Mult size [ expression_of_const_generic env count ]
   | _ -> fallback ()
 
+(** Copy complete elements through the backend's typed blit. Zero-sized Rust elements copy no bytes
+    but still evaluate every operand. Leave unresolved generic representations unsupported rather
+    than copying C placeholder bytes for a type that might become zero-sized. *)
+let intrinsic_copy_nonoverlapping env pointer operands =
+  match intrinsic_type_arguments env pointer, operands with
+  | [ ty ], [ source; destination; count ] ->
+      let has_generic =
+        object
+          inherit [_] K.reduce_typ
+          method zero = false
+          method plus = ( || )
+          method! visit_TBound _ _ = true
+        end
+          #visit_typ () (typ_of_ty env ty)
+      in
+      if has_generic then
+        None
+      else
+        let source = expression_of_operand env source in
+        let destination = expression_of_operand env destination in
+        let count = expression_of_operand env count in
+        let rec zero expression =
+          match expression.K.node with
+          | K.EConstant (_, "0") -> true
+          | K.EApp ({ node = K.EOp (Mult, _); _ }, [ left; right ]) -> zero left || zero right
+          | _ -> false
+        in
+        let body =
+          if zero (intrinsic_layout_query env false ty) then
+            K.ESequence
+              (List.map
+                 (fun value -> Krml.Helpers.with_unit (K.EIgnore value))
+                 [ source; destination; count ]
+              @ [ Krml.Helpers.eunit ])
+          else
+            K.EBufBlit (source, Krml.Helpers.zero_usize, destination, Krml.Helpers.zero_usize, count)
+        in
+        Some (Krml.Helpers.with_unit body)
+  | _ -> None
+
 (** Decide only inhabitation facts justified by the LLBC type or compiler layout predicates. Unknown
     generic or target-dependent facts stay unresolved rather than being assumed true. *)
 let assert_inhabited env (pointer : C.fn_ptr) =
@@ -3663,6 +3703,7 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
         match intrinsic_name env fn_ptr, args with
         | Some "ctpop", [ operand ] -> population_count env operand dest.ty
         | Some "assert_inhabited", [] -> assert_inhabited env fn_ptr
+        | Some "copy_nonoverlapping", operands -> intrinsic_copy_nonoverlapping env fn_ptr operands
         | Some (("size_of" | "align_of") as query), [] ->
             begin match intrinsic_type_arguments env fn_ptr with
             | [ ty ] -> Some (intrinsic_layout_query env (query = "align_of") ty)
