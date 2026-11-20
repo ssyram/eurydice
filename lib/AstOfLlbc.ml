@@ -4286,7 +4286,12 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
               | Some decl -> Some decl
               | None ->
                   let { K.n_cgs; n }, t = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
-                  Some (K.DExternal (None, [], n_cgs, n, name, t, []))
+                  let flags =
+                    match body with
+                    | ExternBody symbol -> [ Krml.Common.CLinkName symbol ]
+                    | _ -> []
+                  in
+                  Some (K.DExternal (None, flags, n_cgs, n, name, t, []))
               end
           | StructuredBody { locals; body; _ }, _ ->
               if is_global_initializer src then

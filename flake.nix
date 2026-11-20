@@ -25,7 +25,11 @@
 
       # Keep the published baseline pinned, with the same required source patch used locally.
       patchKaramel = package: package.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [ ./patches/karamel.patch ];
+        src = pkgs.applyPatches {
+          name = "karamel-patched-source";
+          src = old.src;
+          patches = [ ./patches/karamel.patch ];
+        };
       });
       karamel = patchKaramel (inputs.karamel.packages.${system}.default.override {
         ocamlPackages = pkgs.ocamlPackages;
