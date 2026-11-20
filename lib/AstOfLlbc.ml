@@ -3507,7 +3507,7 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
               Krml.DeBruijn.(subst_t ty 0 Builtin.empty_array.typ)
               (K.ETApp (Builtin.(expr_of_builtin empty_array), [], [], [ ty ]))
           in
-          K.with_type typ_arr (K.EApp (empty_array, [ K.with_type ty K.EAny ]))
+          K.with_type typ_arr (K.EApp (empty_array, [ Krml.Helpers.eunit ]))
           (* a dummy arg is needed to pass the checker *)
       | _ ->
           let array_expr =

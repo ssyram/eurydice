@@ -580,10 +580,10 @@ let black_box =
 let empty_array =
   {
     name = [ "Eurydice" ], "empty_array";
-    typ = Krml.Helpers.fold_arrow [ TBound 0 ] (mk_arr (TBound 0) (CgConst (SizeT, "0")));
+    typ = Krml.Helpers.fold_arrow [ TUnit ] (mk_arr (TBound 0) (CgConst (SizeT, "0")));
     n_type_args = 1;
     cg_args = [];
-    arg_names = [ "x" ];
+    arg_names = [];
   }
 
 let replace =
