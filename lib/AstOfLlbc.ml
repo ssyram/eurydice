@@ -346,7 +346,11 @@ let pattern_of_name env name =
   Charon.NameMatcher.(
     name_to_pattern env.name_ctx { tgt = TkPattern; use_trait_decl_refs = true } name)
 
-let string_of_fn_ptr env fn_ptr = string_of_pattern (pattern_of_fn_ptr env fn_ptr)
+(** Render a function reference for diagnostics. Mono names may retain pruned generic declarations;
+    fall back to the crate's name printer in that case, without weakening actual call lookup. *)
+let string_of_fn_ptr env fn_ptr =
+  try string_of_pattern (pattern_of_fn_ptr env fn_ptr)
+  with Not_found -> Charon.Print.fn_ptr_to_string env.format_env fn_ptr
 
 (** Translation of types *)
 
@@ -1899,10 +1903,9 @@ let try_get_mono_generics is_known_builtin (env : env) (f : C.fn_ptr) =
 let lookup_fun (env : env) depth (fn_ptr : C.fn_ptr) :
     K.expr' * lookup_result * C.poly_trait_ref list =
   let open RustNames in
-  let pat = pattern_of_fn_ptr env fn_ptr in
   L.log "Calls" "%sLooking up function: %s" depth
     (Charon.Print.fn_ptr_to_string env.format_env fn_ptr);
-  L.log "Calls" "%sfn-ptr-pattern: %s" depth (string_of_pattern pat);
+  L.log "Calls" "%sfn-ptr-pattern: %s" depth (string_of_fn_ptr env fn_ptr);
   let matches (p : Charon.NameMatcher.pattern) =
     L.log "Calls" "%smatching against pattern: %s" depth
       (Charon.NameMatcher.pattern_to_string { Charon.NameMatcher.tgt = TkPattern } p);
