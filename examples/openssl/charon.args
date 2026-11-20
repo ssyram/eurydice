@@ -107,3 +107,6 @@
 --include=core::mem::*::IS_ZST
 --include=core::fmt::_::from_str
 --include=core::fmt::_::from_str_nonconst
+--include=core::mem::alignment
+--include=core::num::nonzero
+--include=core::num::niche_types

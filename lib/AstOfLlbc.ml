@@ -2561,11 +2561,53 @@ let cast_raw_pointer destination (source : K.expr) =
       Krml.Helpers.nest [ binder, source ] destination result
   | _ -> cast destination source
 
-(** Rebuild equal-sized integer/bool or unchanged pointer representations through single-field
-    struct wrappers. This is not a general bitcast: floats, unions, opaque fields and incompatible
-    pointer representations are rejected. Rust has checked the source and target sizes;
-    reconstructing each wrapper avoids pointer punning and remains a C constant expression. *)
+(** Rebuild compatible scalar, raw-address and explicit integer-enum representations through
+    single-field wrappers. Enums must be fieldless and have an explicit, equal-sized integer repr;
+    payload enums, opaque fields and incompatible pointer representations are rejected. Rust's
+    unsafe transmute contract still requires a valid destination discriminant or pointer value. *)
 let representation_wrapper_transmute env operand destination =
+  (* Read a fieldless enum's agreed explicit integer repr, without inferring a niche layout. *)
+  let enum_integer = function
+    | C.TAdt { id; builtin = None; _ } ->
+        let decl = env.get_nth_type id in
+        begin match decl.kind with
+        | C.Enum variants
+          when List.for_all (fun (variant : C.variant) -> variant.fields = []) variants ->
+            let representations =
+              List.map (fun (_, (layout : C.layout)) -> layout.repr.explicit_discr_type) decl.layout
+            in
+            begin match representations with
+            | Some representation :: rest when List.for_all (( = ) (Some representation)) rest ->
+                Some representation
+            | _ -> None
+            end
+        | _ -> None
+        end
+    | _ -> None
+  in
+  (* Both a scalar integer and an explicitly represented enum have an integer leaf type. *)
+  let integer_representation ty =
+    match ty with
+    | C.TScalar (C.TInteger integer) -> Some integer
+    | _ -> enum_integer ty
+  in
+  (* Pointer-sized integers follow the extraction target, not the machine running Eurydice. *)
+  let integer_bytes = function
+    | C.Signed I8 | C.Unsigned U8 -> Some 1
+    | C.Signed I16 | C.Unsigned U16 -> Some 2
+    | C.Signed I32 | C.Unsigned U32 -> Some 4
+    | C.Signed I64 | C.Unsigned U64 -> Some 8
+    | C.Signed Isize | C.Unsigned Usize ->
+        begin match
+          List.map
+            (fun (_, (info : C.target_info)) -> info.target_pointer_size)
+            env.crate.target_information
+        with
+        | size :: rest when List.for_all (( = ) size) rest -> Some size
+        | _ -> None
+        end
+    | _ -> None
+  in
   let scalar_bytes = function
     | K.TBool -> Some 1
     | K.TInt ((UInt8 | UInt16 | UInt32 | UInt64 | Int8 | Int16 | Int32 | Int64) as width) ->
@@ -2597,6 +2639,7 @@ let representation_wrapper_transmute env operand destination =
         ty
       with
       | C.TScalar _ | C.TRef _ | C.TRawPtr _ -> Some (ty, value)
+      | C.TAdt _ when Option.is_some (enum_integer ty) -> Some (ty, value)
       | C.TPattern (inner, _) -> unwrap (ty :: seen) inner value
       | _ ->
           Option.bind (field ty) (fun (name, field_ty) ->
@@ -2606,6 +2649,16 @@ let representation_wrapper_transmute env operand destination =
   Option.bind
     (unwrap [] (ty_of_operand operand) (expression_of_operand env operand))
     (fun (source_kind, value) ->
+      let cast_integer ty =
+        match
+          ( Option.bind (integer_representation source_kind) integer_bytes,
+            Option.bind (integer_representation ty) integer_bytes )
+        with
+        | Some source, Some target when source = target ->
+            let typ = typ_of_ty env ty in
+            Some (K.with_type typ (K.ECast (value, typ)))
+        | _ -> None
+      in
       let rec wrap seen ty =
         if List.mem ty seen then
           None
@@ -2630,7 +2683,7 @@ let representation_wrapper_transmute env operand destination =
                     when match source_kind with
                          | C.TRawPtr _ -> true
                          | _ -> false -> Some (K.with_type typ (K.ECast (value, typ)))
-                  | _ -> None
+                  | _ -> cast_integer ty
                   end
               end
           | C.TRef _ | C.TRawPtr _ ->
@@ -2652,6 +2705,7 @@ let representation_wrapper_transmute env operand destination =
                 | _ -> None
                 end
           | C.TPattern (inner, _) -> wrap (ty :: seen) inner
+          | C.TAdt _ when Option.is_some (enum_integer ty) -> cast_integer ty
           | _ ->
               Option.bind (field ty) (fun (name, field_ty) ->
                   Option.map
