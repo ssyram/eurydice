@@ -110,3 +110,6 @@
 --include=core::mem::alignment
 --include=core::num::nonzero
 --include=core::num::niche_types
+--include=foreign_types
+--include=foreign_types_shared
+--include=bitflags
