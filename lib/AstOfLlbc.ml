@@ -2920,6 +2920,7 @@ let intrinsic_name env (pointer : C.fn_ptr) =
           (* Rust exposes branch hints as opaque wrappers rather than intrinsic bodies. *)
           begin match pure_lid_of_name env (pure_c_name declaration.item_meta.name) with
           | [ "core"; "intrinsics" ], (("likely" | "unlikely") as name) -> Some name
+          | [ "core"; "mem" ], "zeroed" -> Some "zeroed"
           | _ -> None
           end
       | _ -> None
@@ -2939,6 +2940,66 @@ let intrinsic_type_arguments env (pointer : C.fn_ptr) =
     | _ -> pointer.generics
   in
   generics.types
+
+(** Construct zero values only when every component admits the all-zero Rust representation.
+    References, refinements, opaque types, enums and unions remain unsupported: their validity
+    cannot be inferred from their C placeholder or from size alone. *)
+let zero_initialized_value env ty =
+  let rec all = function
+    | [] -> Some []
+    | Some value :: rest -> Option.map (fun rest -> value :: rest) (all rest)
+    | None :: _ -> None
+  in
+  let rec zero seen ty =
+    if List.mem ty seen then
+      None
+    else
+      let typ = typ_of_ty env ty in
+      let make node = Some (K.with_type typ node) in
+      match ty with
+      | C.TScalar C.TBool -> make (K.EBool false)
+      | C.TScalar C.TChar -> make (K.EConstant (UInt32, "0"))
+      | C.TScalar (C.TInteger (Signed I128 | Unsigned U128)) -> None
+      | C.TScalar (C.TInteger integer) -> make (K.EConstant (width_of_integer_type integer, "0"))
+      | C.TScalar (C.TFloat ((C.F32 | C.F64) as width)) ->
+          make (K.EConstant (float_width width, "0.0"))
+      | C.TRawPtr _ ->
+          begin match typ with
+          | K.TBuf _ -> make (K.ECast (Krml.Helpers.zero_usize, typ))
+          | _ -> None
+          end
+      | C.TAdt ({ builtin = Some TTuple; _ } as reference) ->
+          let arguments = Charon.Substitute.type_decl_ref_generics env.crate.type_decls reference in
+          Option.bind
+            (all (List.map (zero (ty :: seen)) arguments.types))
+            (function
+              | [] -> make K.EUnit
+              | [ value ] -> Some value
+              | values -> make (K.ETuple values))
+      | C.TAdt { id; generics; builtin = None } ->
+          begin match (env.get_nth_type id).kind with
+          | C.Struct fields ->
+              let values =
+                List.mapi
+                  (fun index field ->
+                    let field_ty =
+                      C.tsubst
+                        (List.map
+                           (fun (constant : C.constant_expr) -> constant.kind)
+                           generics.const_generics)
+                        generics.types field.C.field_ty
+                    in
+                    Option.map
+                      (fun value -> Some (struct_field_name index field), value)
+                      (zero (ty :: seen) field_ty))
+                  fields
+              in
+              Option.bind (all values) (fun fields -> make (K.EFlat fields))
+          | _ -> None
+          end
+      | _ -> None
+  in
+  zero [] ty
 
 (** Answer layout intrinsics using concrete compiler layout facts when available. In particular, do
     not query C's nonempty placeholder for a Rust zero-sized type, or erase explicit alignment.
@@ -3772,6 +3833,7 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
       let intrinsic =
         match intrinsic_name env fn_ptr, args with
         | Some "ctpop", [ operand ] -> population_count env operand dest.ty
+        | Some "zeroed", [] -> zero_initialized_value env dest.ty
         | Some "compare_bytes", [ left; right; count ] ->
             Some
               (K.with_type (K.TInt Int32)
