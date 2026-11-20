@@ -96,3 +96,7 @@
 --include=core::mem::maybe_uninit::_::as_mut_ptr
 --include=core::mem::maybe_uninit::_::assume_init
 --include=core::mem::transmute_neo
+--include=core::mem::size_of
+--include=core::mem::align_of
+--include=core::mem::*::SIZE
+--include=core::mem::*::ALIGN

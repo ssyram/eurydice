@@ -2856,6 +2856,66 @@ let intrinsic_name env (pointer : C.fn_ptr) =
       end
   | _ -> None
 
+(** Recover concrete type arguments carried by a mono declaration name, or ordinary call-site
+    arguments for polymorphic input. Late-bound lifetimes do not affect layout queries. *)
+let intrinsic_type_arguments env (pointer : C.fn_ptr) =
+  let generics =
+    match pointer.kind with
+    | C.Fun id ->
+        begin match try_get_mono_from_name (env.get_nth_function id).item_meta.name with
+        | Some arguments -> arguments.binder_value
+        | None -> pointer.generics
+        end
+    | _ -> pointer.generics
+  in
+  generics.types
+
+(** Answer layout intrinsics using concrete compiler layout facts when available. In particular, do
+    not query C's nonempty placeholder for a Rust zero-sized type, or erase explicit alignment.
+    Arrays inherit element alignment and multiply the element size by their element count. *)
+let rec intrinsic_layout_query env align ty =
+  let fallback () =
+    expression_of_constant_value env
+      (if align then
+         C.CAlignOf ty
+       else
+         C.CSizeOf ty)
+  in
+  match ty with
+  | C.TAdt { builtin = Some TTuple; generics = { types = []; _ }; _ } ->
+      Krml.Helpers.mk_sizet
+        (if align then
+           1
+         else
+           0)
+  | C.TAdt { id; _ } ->
+      let constants =
+        List.map
+          (fun (_, (layout : C.layout)) ->
+            let size =
+              if align then
+                layout.align
+              else
+                layout.size
+            in
+            match size.chosen with
+            | Some (C.SizeExprConstant { kind = C.CInteger value; _ }) -> Some value
+            | _ -> None)
+          (env.get_nth_type id).layout
+      in
+      begin match constants with
+      | Some value :: rest when List.for_all (( = ) (Some value)) rest ->
+          expression_of_integer_value value
+      | _ -> fallback ()
+      end
+  | C.TArray (element, count, _) ->
+      let size = intrinsic_layout_query env align element in
+      if align then
+        size
+      else
+        mk_op_app Krml.Constant.Mult size [ expression_of_const_generic env count ]
+  | _ -> fallback ()
+
 (** Decide only inhabitation facts justified by the LLBC type or compiler layout predicates. Unknown
     generic or target-dependent facts stay unresolved rather than being assumed true. *)
 let assert_inhabited env (pointer : C.fn_ptr) =
@@ -2912,16 +2972,7 @@ let assert_inhabited env (pointer : C.fn_ptr) =
         | _ -> None
         end
   in
-  let generics =
-    match pointer.kind with
-    | C.Fun id ->
-        begin match try_get_mono_from_name (env.get_nth_function id).item_meta.name with
-        | Some arguments -> arguments.binder_value
-        | None -> pointer.generics
-        end
-    | _ -> pointer.generics
-  in
-  match generics.types with
+  match intrinsic_type_arguments env pointer with
   | [ ty ] ->
       Option.map
         (fun valid ->
@@ -3612,6 +3663,11 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
         match intrinsic_name env fn_ptr, args with
         | Some "ctpop", [ operand ] -> population_count env operand dest.ty
         | Some "assert_inhabited", [] -> assert_inhabited env fn_ptr
+        | Some (("size_of" | "align_of") as query), [] ->
+            begin match intrinsic_type_arguments env fn_ptr with
+            | [ ty ] -> Some (intrinsic_layout_query env (query = "align_of") ty)
+            | _ -> None
+            end
         | Some "ub_checks", [] -> Some (check_query env.crate.runtime_checks.ub_checks)
         | Some "overflow_checks", [] -> Some (check_query env.crate.runtime_checks.overflow_checks)
         | Some "contract_checks", [] -> Some (check_query env.crate.runtime_checks.contract_checks)
