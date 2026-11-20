@@ -75,6 +75,25 @@ static inline void *Eurydice_pointer_offset_mut(void *base, ptrdiff_t bytes) {
   return (void *)Eurydice_pointer_offset_const(base, bytes);
 }
 
+// BIT COUNTS
+
+#if defined(__GNUC__) || defined(__clang__)
+#define EURYDICE_BIT_COUNT64(bits)                                             \
+  ((uint32_t)__builtin_popcountll((uint64_t)(bits)))
+#else
+/* A portable runtime fallback; the function call evaluates its argument once.
+ */
+static inline uint32_t Eurydice_bit_count64_impl(uint64_t bits) {
+  uint32_t count = 0;
+  while (bits != 0) {
+    bits &= bits - 1;
+    ++count;
+  }
+  return count;
+}
+#define EURYDICE_BIT_COUNT64(bits) Eurydice_bit_count64_impl(bits)
+#endif
+
 // SIZEOF, ALIGNOF
 
 /* Checked integer operations return the overflow bit and write the wrapped

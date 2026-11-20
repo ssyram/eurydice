@@ -2769,6 +2769,31 @@ let integer_byte_swap (argument : K.expr) =
            (K.with_type argument.typ (K.ECast (result, argument.typ))))
   | _ -> None
 
+(** Count the bits of the original width, not the sign extension introduced by widening to u64.
+    Preserve the destination type recorded in LLBC rather than assuming an intrinsic signature. *)
+let population_count env operand destination =
+  let value = expression_of_operand env operand in
+  let unsigned =
+    match value.K.typ with
+    | K.TInt (UInt8 | Int8) -> Some Krml.Constant.UInt8
+    | K.TInt (UInt16 | Int16) -> Some Krml.Constant.UInt16
+    | K.TInt (UInt32 | Int32) -> Some Krml.Constant.UInt32
+    | K.TInt (UInt64 | Int64) -> Some Krml.Constant.UInt64
+    | K.TInt (SizeT | PtrdiffT) -> Some Krml.Constant.SizeT
+    | _ -> None
+  in
+  Option.map
+    (fun width ->
+      let unsigned_type = K.TInt width in
+      let bits = K.with_type unsigned_type (K.ECast (value, unsigned_type)) in
+      let bits = K.with_type (K.TInt UInt64) (K.ECast (bits, K.TInt UInt64)) in
+      let result =
+        K.with_type (K.TInt UInt32) (K.EApp (Builtin.expr_of_builtin Builtin.bit_count64, [ bits ]))
+      in
+      let typ = typ_of_ty env destination in
+      K.with_type typ (K.ECast (result, typ)))
+    unsigned
+
 (** Return the compiler-provided intrinsic name, independently of mono name suffixes. *)
 let intrinsic_name env (pointer : C.fn_ptr) =
   match pointer.kind with
@@ -3464,6 +3489,7 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
   | Call ({ func = FnOpRegular fn_ptr; args; dest; _ }, _) ->
       let intrinsic =
         match intrinsic_name env fn_ptr, args with
+        | Some "ctpop", [ operand ] -> population_count env operand dest.ty
         | Some "ub_checks", [] -> Some (check_query env.crate.runtime_checks.ub_checks)
         | Some "overflow_checks", [] -> Some (check_query env.crate.runtime_checks.overflow_checks)
         | Some "contract_checks", [] -> Some (check_query env.crate.runtime_checks.contract_checks)

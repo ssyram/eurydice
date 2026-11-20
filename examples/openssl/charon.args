@@ -83,3 +83,4 @@
 --include=core::ffi::c_str::_::as_ptr
 --include=core::slice::_::as_ptr
 --include=core::slice::_::as_mut_ptr
+--include=core::num::_::count_ones

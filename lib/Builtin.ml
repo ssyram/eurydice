@@ -4,7 +4,9 @@ end
 
 (** 1. Things that could otherwise be emitted as an extern prototype, but for some reason ought to
     be skipped. This is used by main.ml *)
-let skip = Krml.Idents.LidSet.of_list [ [ "Eurydice" ], "assert"; [], "UNIT_METADATA" ]
+let skip =
+  Krml.Idents.LidSet.of_list
+    [ [ "Eurydice" ], "assert"; [ "Eurydice" ], "bit_count64"; [], "UNIT_METADATA" ]
 
 (** 2. Internal types; this is the equivalent of an abstract type *)
 
@@ -542,6 +544,17 @@ let checked_arithmetic op (width : Krml.Constant.width) =
     n_type_args = 0;
     cg_args = [];
     arg_names = [ "left"; "right"; "wrapped" ];
+  }
+
+(** Count set bits of a zero-extended integer representation. The backend macro evaluates its
+    argument once and can also appear in native-compiler constant initializers. *)
+let bit_count64 =
+  {
+    name = [ "Eurydice" ], "bit_count64";
+    typ = Krml.Helpers.fold_arrow [ K.TInt UInt64 ] (K.TInt UInt32);
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "bits" ];
   }
 
 let box_new =
@@ -1272,6 +1285,14 @@ let builtin_funcs =
 
 let builtin_defined_funcs =
   [
+    K.DExternal
+      ( None,
+        [ Krml.Common.Private; Macro ],
+        0,
+        0,
+        bit_count64.name,
+        bit_count64.typ,
+        bit_count64.arg_names );
     array_to_slice_func_shared;
     array_to_slice_func_mut;
     array_to_subslice_func_shared;
