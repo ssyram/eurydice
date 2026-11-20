@@ -93,3 +93,6 @@
 --include=core::str::_::as_ptr
 --include=core::str::_::as_bytes
 --include=core::net::ip_addr::_::octets
+--include=core::mem::maybe_uninit::_::as_mut_ptr
+--include=core::mem::maybe_uninit::_::assume_init
+--include=core::mem::transmute_neo

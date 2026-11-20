@@ -2705,9 +2705,46 @@ let byte_array_transmute env operand destination =
         (K.with_type result_type (K.ESequence [ copy; result ])))
     bytes
 
+(** A union member occupies the union's starting address. Extract an exactly matching payload
+    through union members and single-field wrappers; do not reinterpret unrelated field types. As
+    with Rust transmute_unchecked, validity and equal storage size are the caller's contract. *)
+let union_payload_transmute env operand destination =
+  let rec extract seen ty value =
+    if ty = destination then
+      Some value
+    else if List.mem ty seen then
+      None
+    else
+      match
+        ty
+      with
+      | C.TAdt { id; generics; builtin = None } ->
+          let fields =
+            match (env.get_nth_type id).kind with
+            | C.Union fields -> fields
+            | C.Struct [ field ] -> [ field ]
+            | _ -> []
+          in
+          List.find_map
+            (fun (index, field) ->
+              let field_ty =
+                C.tsubst
+                  (List.map (fun (cg : C.constant_expr) -> cg.kind) generics.const_generics)
+                  generics.types field.C.field_ty
+              in
+              let field_value =
+                K.with_type (typ_of_ty env field_ty)
+                  (K.EField (value, struct_field_name index field))
+              in
+              extract (ty :: seen) field_ty field_value)
+            (List.mapi (fun index field -> index, field) fields)
+      | _ -> None
+  in
+  extract [] (ty_of_operand operand) (expression_of_operand env operand)
+
 (** Select a supported, representation-preserving transmute lowering without assuming layouts for
     opaque or arbitrary aggregate types. *)
-let expression_of_transmute env operand destination =
+let representation_transmute env operand destination =
   match representation_wrapper_transmute env operand destination with
   | Some _ as result -> result
   | None ->
@@ -2734,6 +2771,11 @@ let expression_of_transmute env operand destination =
           | _ -> None
           end
       end
+
+let expression_of_transmute env operand destination =
+  match union_payload_transmute env operand destination with
+  | Some _ as result -> result
+  | None -> representation_transmute env operand destination
 
 (** Reverse bytes of fixed-width integers with unsigned shifts. Bind the argument once and return
     None for unsupported widths; no host endianness assumption is needed. *)
@@ -2812,6 +2854,82 @@ let intrinsic_name env (pointer : C.fn_ptr) =
           end
       | _ -> None
       end
+  | _ -> None
+
+(** Decide only inhabitation facts justified by the LLBC type or compiler layout predicates. Unknown
+    generic or target-dependent facts stay unresolved rather than being assumed true. *)
+let assert_inhabited env (pointer : C.fn_ptr) =
+  let rec all operation identity values =
+    List.fold_left
+      (fun result value ->
+        match result, value with
+        | Some left, Some right -> Some (operation left right)
+        | Some left, None when left <> identity -> Some left
+        | None, Some right when right <> identity -> Some right
+        | _ -> None)
+      (Some identity) values
+  and inhabited seen ty =
+    if List.mem ty seen then
+      None
+    else
+      match
+        ty
+      with
+      | C.TNever -> Some false
+      | C.TScalar _ | C.TRef _ | C.TRawPtr _ | C.TFnPtr _ | C.TFnDef _ -> Some true
+      | C.TAdt { builtin = Some TTuple; generics; _ } ->
+          all ( && ) true (List.map (inhabited (ty :: seen)) generics.types)
+      | C.TArray (base, length, _) ->
+          begin match length.kind with
+          | C.CInteger value
+            when Big_int_Z.eq_big_int (Charon.Scalars.get_val value) Big_int_Z.zero_big_int ->
+              Some true
+          | C.CInteger _ -> inhabited (ty :: seen) base
+          | _ -> None
+          end
+      | C.TAdt { id; _ } ->
+          let layouts = (env.get_nth_type id).layout in
+          let values =
+            List.map
+              (fun (_, (layout : C.layout)) -> predicate (ty :: seen) layout.inhabited)
+              layouts
+          in
+          begin match values with
+          | Some result :: rest when List.for_all (( = ) (Some result)) rest -> Some result
+          | _ -> None
+          end
+      | _ -> None
+  and predicate seen = function
+    | C.InhabitedPredicateTrue -> Some true
+    | C.InhabitedPredicateFalse -> Some false
+    | C.InhabitedPredicateGenericType ty -> inhabited seen ty
+    | C.InhabitedPredicateAnd values -> all ( && ) true (List.map (predicate seen) values)
+    | C.InhabitedPredicateOr values -> all ( || ) false (List.map (predicate seen) values)
+    | C.InhabitedPredicateConstIsZero value ->
+        begin match value.kind with
+        | C.CInteger value ->
+            Some (Big_int_Z.eq_big_int (Charon.Scalars.get_val value) Big_int_Z.zero_big_int)
+        | _ -> None
+        end
+  in
+  let generics =
+    match pointer.kind with
+    | C.Fun id ->
+        begin match try_get_mono_from_name (env.get_nth_function id).item_meta.name with
+        | Some arguments -> arguments.binder_value
+        | None -> pointer.generics
+        end
+    | _ -> pointer.generics
+  in
+  match generics.types with
+  | [ ty ] ->
+      Option.map
+        (fun valid ->
+          if valid then
+            Krml.Helpers.eunit
+          else
+            Krml.Helpers.with_unit (K.EAbort (Some K.TUnit, Some "uninhabited type")))
+        (inhabited [] ty)
   | _ -> None
 
 (** Saturate unsigned addition using the wrapped result and its carry. Bind both operands once;
@@ -3493,10 +3611,12 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
       let intrinsic =
         match intrinsic_name env fn_ptr, args with
         | Some "ctpop", [ operand ] -> population_count env operand dest.ty
+        | Some "assert_inhabited", [] -> assert_inhabited env fn_ptr
         | Some "ub_checks", [] -> Some (check_query env.crate.runtime_checks.ub_checks)
         | Some "overflow_checks", [] -> Some (check_query env.crate.runtime_checks.overflow_checks)
         | Some "contract_checks", [] -> Some (check_query env.crate.runtime_checks.contract_checks)
-        | Some "transmute", [ operand ] -> expression_of_transmute env operand dest.ty
+        | Some ("transmute" | "transmute_unchecked"), [ operand ] ->
+            expression_of_transmute env operand dest.ty
         | Some "bswap", [ operand ] -> integer_byte_swap (expression_of_operand env operand)
         | Some "saturating_add", [ left; right ] ->
             unsigned_saturating_add (expression_of_operand env left)
