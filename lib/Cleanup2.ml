@@ -704,9 +704,12 @@ let recover_asserts_before_abort =
     method! visit_ESequence (((), _) as env) es =
       let es = List.map (self#visit_expr env) es in
       match List.rev es with
-      | { node = EAbort (_, msg); _ } :: previous :: rest -> (
+      | ({ node = EAbort (_, msg); _ } as abort) :: previous :: rest -> (
           match rewrite_before_abort msg previous with
-          | Some previous -> mk_sequence_node (List.rev (previous :: rest))
+          | Some previous ->
+              (* A nested rewrite need not cover every outer branch. Keep the original abort
+                 until the terminal-code pass proves that the rewritten prefix cannot fall through. *)
+              mk_sequence_node (List.rev (previous :: rest) @ [ abort ])
           | None -> ESequence es)
       | _ -> ESequence es
   end
