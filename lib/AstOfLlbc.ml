@@ -3913,6 +3913,27 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
       let intrinsic =
         match intrinsic_name env fn_ptr, args with
         | Some "ctpop", [ operand ] -> population_count env operand dest.ty
+        | Some "exact_div", [ left; right ] ->
+            let left = expression_of_operand env left and right = expression_of_operand env right in
+            begin match left.typ, right.typ with
+            | ( K.TInt
+                  ( UInt8
+                  | UInt16
+                  | UInt32
+                  | UInt64
+                  | Int8
+                  | Int16
+                  | Int32
+                  | Int64
+                  | SizeT
+                  | PtrdiffT ),
+                typ )
+              when typ = left.typ ->
+                (* The intrinsic requires an exact quotient, a nonzero divisor and no signed
+                   division overflow. Ordinary C integer division agrees throughout that domain. *)
+                Some (mk_op_app Krml.Constant.Div left [ right ])
+            | _ -> None
+            end
         | Some "zeroed", [] -> zero_initialized_value env dest.ty
         | Some "compare_bytes", [ left; right; count ] ->
             Some
