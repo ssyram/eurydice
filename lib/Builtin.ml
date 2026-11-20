@@ -10,6 +10,7 @@ let skip =
       [ "Eurydice" ], "assert";
       [ "Eurydice" ], "bit_count64";
       [ "Eurydice" ], "compare_bytes";
+      [ "Eurydice" ], "pointer_distance";
       [], "UNIT_METADATA";
     ]
 
@@ -571,6 +572,17 @@ let compare_bytes =
     n_type_args = 0;
     cg_args = [];
     arg_names = [ "left"; "right"; "count" ];
+  }
+
+(** Signed element distance within one allocation; equal pointers are handled before subtraction. *)
+let pointer_distance =
+  let pointer = K.TBuf (K.TInt UInt8, true) in
+  {
+    name = [ "Eurydice" ], "pointer_distance";
+    typ = Krml.Helpers.fold_arrow [ pointer; pointer; K.TInt SizeT ] (K.TInt PtrdiffT);
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "left"; "right"; "element_size" ];
   }
 
 let box_new =
@@ -1301,6 +1313,14 @@ let builtin_funcs =
 
 let builtin_defined_funcs =
   [
+    K.DExternal
+      ( None,
+        [ Krml.Common.Private ],
+        0,
+        0,
+        pointer_distance.name,
+        pointer_distance.typ,
+        pointer_distance.arg_names );
     K.DExternal
       ( None,
         [ Krml.Common.Private ],

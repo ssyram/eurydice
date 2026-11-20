@@ -86,6 +86,18 @@ static inline int32_t Eurydice_compare_bytes(const uint8_t *left,
   return count == 0 ? 0 : (int32_t)memcmp(left, right, count);
 }
 
+// POINTER DISTANCE
+
+/* Rust requires a nonzero element size and a same-allocation byte difference
+   fitting ptrdiff_t, unless both pointers are equal. Handle equality before
+   subtraction so identical null or dangling pointers also have distance zero.
+ */
+static inline ptrdiff_t Eurydice_pointer_distance(const uint8_t *left,
+                                                  const uint8_t *right,
+                                                  size_t element_size) {
+  return left == right ? 0 : (left - right) / (ptrdiff_t)element_size;
+}
+
 // BIT COUNTS
 
 #if defined(__GNUC__) || defined(__clang__)

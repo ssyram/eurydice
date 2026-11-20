@@ -3047,6 +3047,40 @@ let rec intrinsic_layout_query env align ty =
         mk_op_app Krml.Constant.Mult size [ expression_of_const_generic env count ]
   | _ -> fallback ()
 
+(** Subtract byte views within the Rust same-allocation contract, then divide by the Rust element
+    size. Equal pointers return zero without C pointer subtraction, including equal null pointers.
+    Known zero-sized elements stay unsupported; the standard wrapper retains its panic check. *)
+let intrinsic_pointer_distance env pointer left right destination =
+  match intrinsic_type_arguments env pointer with
+  | [ element ] ->
+      let size = intrinsic_layout_query env false element in
+      let rec zero_size expression =
+        match expression.K.node with
+        | K.EConstant (_, "0") -> true
+        | K.EApp ({ node = K.EOp (Mult, _); _ }, [ left; right ]) ->
+            zero_size left || zero_size right
+        | _ -> false
+      in
+      if zero_size size then
+        None
+      else
+        let left = expression_of_operand env left and right = expression_of_operand env right in
+        begin match left.typ, right.typ with
+        | K.TBuf _, K.TBuf _ ->
+            let bytes = K.TBuf (K.TInt UInt8, true) in
+            let cast value = K.with_type bytes (K.ECast (value, bytes)) in
+            let elements =
+              K.with_type (K.TInt PtrdiffT)
+                (K.EApp
+                   ( Builtin.expr_of_builtin Builtin.pointer_distance,
+                     [ cast left; cast right; size ] ))
+            in
+            let typ = typ_of_ty env destination in
+            Some (K.with_type typ (K.ECast (elements, typ)))
+        | _ -> None
+        end
+  | _ -> None
+
 (** Copy complete elements through the backend's typed blit. Zero-sized Rust elements copy no bytes
     but still evaluate every operand. Leave unresolved generic representations unsupported rather
     than copying C placeholder bytes for a type that might become zero-sized. *)
@@ -3878,6 +3912,8 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
                       List.map (expression_of_operand env) [ left; right; count ] )))
         | Some "assert_inhabited", [] -> assert_inhabited env fn_ptr
         | Some "copy_nonoverlapping", operands -> intrinsic_copy_nonoverlapping env fn_ptr operands
+        | Some ("ptr_offset_from" | "ptr_offset_from_unsigned"), [ left; right ] ->
+            intrinsic_pointer_distance env fn_ptr left right dest.ty
         | Some (("size_of" | "align_of") as query), [] ->
             begin match intrinsic_type_arguments env fn_ptr with
             | [ ty ] -> Some (intrinsic_layout_query env (query = "align_of") ty)
