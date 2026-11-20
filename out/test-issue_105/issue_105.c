@@ -82,6 +82,8 @@ core_result_eq______u8__92(
     const uint8_t *__arg1_0 = &uu____0.snd->f0;
     return core_cmp_impls_eq__________u8__u8__85(&__self_0, &__arg1_0);
   }
+  KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n", __FILE__, __LINE__, "panic!");
+  KRML_HOST_EXIT(255U);
 }
 
 /**
