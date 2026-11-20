@@ -3741,6 +3741,24 @@ let preserve_diverging_call (statement : C.statement_kind) (translated : K.expr)
            [ translated; with_any (K.EAbort (None, Some "never-returning call returned")) ])
   | _ -> translated
 
+(** Decide conservatively whether a break can exit this loop. Breaks inside nested loops only count
+    when their target depth reaches this loop, not their own innermost loop. *)
+let loop_may_break (body : C.block) =
+  let found = ref false in
+  let visitor =
+    object (self)
+      inherit [_] C.iter_statement
+
+      method! visit_Break depth target =
+        if depth = target then
+          found := true
+
+      method! visit_Loop depth body = self#visit_block (depth + 1) body
+    end
+  in
+  visitor#visit_block 0 body;
+  !found
+
 let variant_of_switch_case (case : C.constant_expr) =
   match case.kind with
   | CDiscriminant (_, variant_id) -> variant_id
@@ -4037,6 +4055,19 @@ and expression_of_statement (env : env) (ret_var : C.local_id) (s : C.statement)
 
 and expression_of_block (env : env) (ret_var : C.local_id) (b : C.block) : K.expr =
   let statements = List.map (expression_of_statement env ret_var) b.statements in
+  let statements =
+    match List.rev b.statements, List.rev statements with
+    | { kind = C.Loop body; _ } :: _, loop :: rest when not (loop_may_break body) ->
+        (* A terminal loop can only repeat or leave the function. Materialize its bottom-type
+           continuation only when there is no existing continuation, to preserve normal cleanup. *)
+        List.rev rest
+        @ [
+            with_any
+              (K.ESequence
+                 [ loop; with_any (K.EAbort (None, Some "non-exiting loop fell through")) ]);
+          ]
+    | _ -> statements
+  in
   match List.rev statements with
   | [] -> Krml.Helpers.eunit
   | last :: _ -> K.(with_type last.typ (ESequence statements))
