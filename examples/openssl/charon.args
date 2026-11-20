@@ -100,3 +100,8 @@
 --include=core::mem::align_of
 --include=core::mem::*::SIZE
 --include=core::mem::*::ALIGN
+--include=core::slice::_::last
+--include=core::slice::iter
+--include=core::num::_::unchecked_sub
+--include=core::num::_::overflowing_sub
+--include=core::mem::*::IS_ZST
