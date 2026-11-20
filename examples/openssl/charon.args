@@ -115,3 +115,4 @@
 --include=bitflags
 --include=core::str::traits
 --include=core::slice::cmp
+--include=core::ffi::c_str
