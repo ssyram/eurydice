@@ -3478,6 +3478,24 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
                   ( Krml.Helpers.fresh_binder "cmp_right" right.typ,
                     Krml.DeBruijn.lift 1 right,
                     result )) ))
+  | BinaryOp (((Lt | Le | Gt | Ge) as op), o1, o2)
+    when let rec thin_raw_pointer ty =
+           match ty with
+           | C.TRawPtr _ ->
+               begin match typ_of_ty env ty with
+               | K.TBuf _ -> true
+               | _ -> false
+               end
+           | C.TPattern (inner, _) -> thin_raw_pointer inner
+           | _ -> false
+         in
+         thin_raw_pointer (ty_of_operand o1) ->
+      (* Rust orders thin raw pointers by address, including pointers to different objects.
+         Compare unsigned address integers rather than C's restricted pointer ordering. *)
+      let address operand =
+        K.with_type (K.TInt SizeT) (K.ECast (expression_of_operand env operand, K.TInt SizeT))
+      in
+      mk_op_app (op_of_binop op) (address o1) [ address o2 ]
   | BinaryOp (((Eq | Ne) as op), o1, o2)
     when let rec raw_pointer = function
            | C.TRawPtr _ -> true
