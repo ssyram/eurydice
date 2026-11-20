@@ -105,3 +105,5 @@
 --include=core::num::_::unchecked_sub
 --include=core::num::_::overflowing_sub
 --include=core::mem::*::IS_ZST
+--include=core::fmt::_::from_str
+--include=core::fmt::_::from_str_nonconst

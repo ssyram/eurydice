@@ -2596,7 +2596,7 @@ let representation_wrapper_transmute env operand destination =
       match
         ty
       with
-      | C.TScalar _ | C.TRef _ | C.TRawPtr _ -> Some value
+      | C.TScalar _ | C.TRef _ | C.TRawPtr _ -> Some (ty, value)
       | C.TPattern (inner, _) -> unwrap (ty :: seen) inner value
       | _ ->
           Option.bind (field ty) (fun (name, field_ty) ->
@@ -2605,7 +2605,7 @@ let representation_wrapper_transmute env operand destination =
   in
   Option.bind
     (unwrap [] (ty_of_operand operand) (expression_of_operand env operand))
-    (fun value ->
+    (fun (source_kind, value) ->
       let rec wrap seen ty =
         if List.mem ty seen then
           None
@@ -2622,7 +2622,16 @@ let representation_wrapper_transmute env operand destination =
                        value
                      else
                        K.with_type typ (K.ECast (value, typ)))
-              | _ -> None
+              | _ ->
+                  begin match value.K.typ, ty, typ with
+                  | ( K.TBuf _,
+                      C.TScalar (C.TInteger (Unsigned Usize | Signed Isize)),
+                      K.TInt (SizeT | PtrdiffT) )
+                    when match source_kind with
+                         | C.TRawPtr _ -> true
+                         | _ -> false -> Some (K.with_type typ (K.ECast (value, typ)))
+                  | _ -> None
+                  end
               end
           | C.TRef _ | C.TRawPtr _ ->
               let typ = typ_of_ty env ty in
@@ -2633,6 +2642,10 @@ let representation_wrapper_transmute env operand destination =
                   value.K.typ, typ
                 with
                 | K.TBuf _, K.TBuf _ -> Some (cast_raw_pointer typ value)
+                | K.TInt (SizeT | PtrdiffT), K.TBuf _
+                  when match ty with
+                       | C.TRawPtr _ -> true
+                       | _ -> false -> Some (K.with_type typ (K.ECast (value, typ)))
                 | K.TApp (left, [ _; left_meta ]), K.TApp (right, [ _; right_meta ])
                   when is_dst_ref left && is_dst_ref right && left_meta = right_meta ->
                     Some (cast_raw_pointer typ value)
