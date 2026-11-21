@@ -13,6 +13,7 @@ let skip =
       [ "Eurydice" ], "compare_bytes";
       [ "Eurydice" ], "pointer_distance";
       [ "Eurydice" ], "wrapping_pointer_offset";
+      [ "Eurydice" ], "promise_alignment";
       [], "UNIT_METADATA";
     ]
 
@@ -607,6 +608,18 @@ let wrapping_pointer_offset =
     n_type_args = 0;
     cg_args = [];
     arg_names = [ "base"; "count"; "element_size" ];
+  }
+
+(** Check the concrete counterpart of Miri's symbolic alignment promise. Arguments are evaluated
+    normally; a non-power-of-two alignment or a misaligned address terminates the generated code. *)
+let promise_alignment =
+  let pointer = K.TBuf (c_void_t, true) in
+  {
+    name = [ "Eurydice" ], "promise_alignment";
+    typ = Krml.Helpers.fold_arrow [ pointer; K.TInt SizeT ] K.TUnit;
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "pointer"; "alignment" ];
   }
 
 let box_new =
@@ -1337,6 +1350,14 @@ let builtin_funcs =
 
 let builtin_defined_funcs =
   [
+    K.DExternal
+      ( None,
+        [ Krml.Common.Private ],
+        0,
+        0,
+        promise_alignment.name,
+        promise_alignment.typ,
+        promise_alignment.arg_names );
     K.DExternal
       ( None,
         [ Krml.Common.Private ],

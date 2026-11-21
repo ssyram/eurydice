@@ -113,6 +113,17 @@ static inline ptrdiff_t Eurydice_pointer_distance(const uint8_t *left,
 
 // BIT COUNTS
 
+/* Native C has concrete pointer addresses, not Miri's symbolic alignments.
+   Validate the promise instead of supplying an unresolved interpreter hook or
+   silently ignoring its operands. Zero is never a valid requested alignment.
+ */
+static inline void Eurydice_promise_alignment(const void *pointer,
+                                              size_t alignment) {
+  EURYDICE_ASSERT(alignment != 0 && (alignment & (alignment - 1)) == 0 &&
+                      ((uintptr_t)pointer & (alignment - 1)) == 0,
+                  "invalid pointer alignment promise");
+}
+
 /* Preserve the original integer width for zero inputs. The nonzero intrinsic
    uses the same computation on its valid domain, where bits must not be zero.
  */

@@ -2965,6 +2965,8 @@ let intrinsic_name env (pointer : C.fn_ptr) =
           (* Rust exposes branch hints as opaque wrappers rather than intrinsic bodies. *)
           begin match pure_lid_of_name env (pure_c_name declaration.item_meta.name) with
           | [ "core"; "intrinsics" ], (("likely" | "unlikely") as name) -> Some name
+          | [ "core"; "intrinsics" ], "miri_promise_symbolic_alignment" ->
+              Some "miri_promise_symbolic_alignment"
           | [ "core"; "mem" ], "zeroed" -> Some "zeroed"
           | _ -> None
           end
@@ -4005,6 +4007,19 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
             intrinsic_pointer_distance env fn_ptr left right dest.ty
         | Some "arith_offset", [ base; count ] ->
             intrinsic_wrapping_pointer_offset env fn_ptr base count dest.ty
+        | Some "miri_promise_symbolic_alignment", [ base; alignment ]
+          when typ_of_ty env dest.ty = K.TUnit ->
+            let base = expression_of_operand env base in
+            let alignment = expression_of_operand env alignment in
+            begin match base.typ, alignment.typ with
+            | K.TBuf _, K.TInt SizeT ->
+                let pointer = K.TBuf (Builtin.c_void_t, true) in
+                let base = K.with_type pointer (K.ECast (base, pointer)) in
+                Some
+                  (K.with_type K.TUnit
+                     (K.EApp (Builtin.expr_of_builtin Builtin.promise_alignment, [ base; alignment ])))
+            | _ -> None
+            end
         | Some (("size_of" | "align_of") as query), [] ->
             begin match intrinsic_type_arguments env fn_ptr with
             | [ ty ] -> Some (intrinsic_layout_query env (query = "align_of") ty)
