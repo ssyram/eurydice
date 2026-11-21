@@ -162,18 +162,23 @@ let lower origins files =
           match expression.node with
           | EApp ({ node = ETApp ({ node = EQualified name; _ }, _, _, _); _ }, [ value ])
             when name = Builtin.function_pointer_transmute.name ->
-              begin match known values value with
-              | Some source ->
-                  if source.typ = expression.typ then
-                    source
-                  else
-                    register expression.typ source
-              | None ->
-                  failwith
-                    (Krml.KPrint.bsprintf
-                       "Cannot adapt a dynamically sourced function pointer transmute in %a: %a"
-                       Krml.PrintAst.Ops.plid !origin Krml.PrintAst.Ops.pexpr value)
-              end
+              if value.typ = expression.typ then
+                value
+              else
+                begin match
+                  known values value
+                with
+                | Some source ->
+                    if source.typ = expression.typ then
+                      source
+                    else
+                      register expression.typ source
+                | None ->
+                    failwith
+                      (Krml.KPrint.bsprintf
+                         "Cannot adapt a dynamically sourced function pointer transmute in %a: %a"
+                         Krml.PrintAst.Ops.plid !origin Krml.PrintAst.Ops.pexpr value)
+                end
           | _ -> expression
       end
     in
