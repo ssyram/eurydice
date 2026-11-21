@@ -129,3 +129,7 @@
 --include=core::num::_::wrapping_neg
 --include=core::num::_::is_negative
 --include=core::panicking::panic_nounwind
+--include=core::iter::range
+--include=core::num::_::checked_add_unsigned
+--include=core::num::_::overflowing_add_unsigned
+--include=core::hint::unreachable_unchecked
