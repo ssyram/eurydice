@@ -12,6 +12,7 @@ let skip =
       [ "Eurydice" ], "trailing_zeros64";
       [ "Eurydice" ], "compare_bytes";
       [ "Eurydice" ], "pointer_distance";
+      [ "Eurydice" ], "wrapping_pointer_offset";
       [], "UNIT_METADATA";
     ]
 
@@ -595,6 +596,17 @@ let pointer_distance =
     n_type_args = 0;
     cg_args = [];
     arg_names = [ "left"; "right"; "element_size" ];
+  }
+
+(** Wrap an address by a signed element count without C's in-bounds pointer-add restriction. *)
+let wrapping_pointer_offset =
+  let pointer = K.TBuf (c_void_t, true) in
+  {
+    name = [ "Eurydice" ], "wrapping_pointer_offset";
+    typ = Krml.Helpers.fold_arrow [ pointer; K.TInt PtrdiffT; K.TInt SizeT ] pointer;
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "base"; "count"; "element_size" ];
   }
 
 let box_new =
@@ -1325,6 +1337,14 @@ let builtin_funcs =
 
 let builtin_defined_funcs =
   [
+    K.DExternal
+      ( None,
+        [ Krml.Common.Private ],
+        0,
+        0,
+        wrapping_pointer_offset.name,
+        wrapping_pointer_offset.typ,
+        wrapping_pointer_offset.arg_names );
     K.DExternal
       ( None,
         [ Krml.Common.Private ],

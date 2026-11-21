@@ -3092,6 +3092,28 @@ let rec intrinsic_layout_query env align ty =
         mk_op_app Krml.Constant.Mult size [ expression_of_const_generic env count ]
   | _ -> fallback ()
 
+(** Offset a thin pointer with Rust's wrapping address arithmetic. Use Rust element layout,
+    including zero-sized types, and leave unknown fat-pointer representations unsupported. *)
+let intrinsic_wrapping_pointer_offset env pointer base count destination =
+  match intrinsic_type_arguments env pointer with
+  | [ element ] ->
+      let base = expression_of_operand env base and count = expression_of_operand env count in
+      let typ = typ_of_ty env destination in
+      begin match base.typ, count.typ, typ with
+      | K.TBuf _, K.TInt PtrdiffT, K.TBuf _ ->
+          let erased = K.TBuf (Builtin.c_void_t, true) in
+          let base = K.with_type erased (K.ECast (base, erased)) in
+          let size = intrinsic_layout_query env false element in
+          let result =
+            K.with_type erased
+              (K.EApp
+                 (Builtin.expr_of_builtin Builtin.wrapping_pointer_offset, [ base; count; size ]))
+          in
+          Some (K.with_type typ (K.ECast (result, typ)))
+      | _ -> None
+      end
+  | _ -> None
+
 (** Subtract byte views within the Rust same-allocation contract, then divide by the Rust element
     size. Equal pointers return zero without C pointer subtraction, including equal null pointers.
     Known zero-sized elements stay unsupported; the standard wrapper retains its panic check. *)
@@ -3981,6 +4003,8 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
         | Some "copy_nonoverlapping", operands -> intrinsic_copy_nonoverlapping env fn_ptr operands
         | Some ("ptr_offset_from" | "ptr_offset_from_unsigned"), [ left; right ] ->
             intrinsic_pointer_distance env fn_ptr left right dest.ty
+        | Some "arith_offset", [ base; count ] ->
+            intrinsic_wrapping_pointer_offset env fn_ptr base count dest.ty
         | Some (("size_of" | "align_of") as query), [] ->
             begin match intrinsic_type_arguments env fn_ptr with
             | [ ty ] -> Some (intrinsic_layout_query env (query = "align_of") ty)

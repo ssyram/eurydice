@@ -77,6 +77,19 @@ static inline void *Eurydice_pointer_offset_mut(void *base, ptrdiff_t bytes) {
 
 // BYTE COMPARISON
 
+/* Unlike in-bounds offsets, wrapping offsets may leave an allocation and later
+   return to it. Unsigned address arithmetic avoids invalid C pointer additions
+   and signed overflow; zero-sized Rust elements preserve the original pointer.
+ */
+static inline const void *
+Eurydice_wrapping_pointer_offset(const void *base, ptrdiff_t count,
+                                 size_t element_size) {
+  if (count == 0 || element_size == 0)
+    return base;
+  return (const void *)((uintptr_t)base +
+                        (uintptr_t)count * (uintptr_t)element_size);
+}
+
 /* Rust compare_bytes observes unsigned bytes and specifies only the result's
    sign. Avoid calling memcmp for an empty region; each argument is still
    evaluated once by the ordinary function call. */
