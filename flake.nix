@@ -23,18 +23,10 @@
     let
       pkgs = import nixpkgs { inherit system; };
 
-      # Keep the published baseline pinned, with the same required source patch used locally.
-      patchKaramel = package: package.overrideAttrs (old: {
-        src = pkgs.applyPatches {
-          name = "karamel-patched-source";
-          src = old.src;
-          patches = [ ./patches/karamel.patch ];
-        };
-      });
-      karamel = patchKaramel (inputs.karamel.packages.${system}.default.override {
+      karamel = inputs.karamel.packages.${system}.default.override {
         ocamlPackages = pkgs.ocamlPackages;
-      });
-      krml = patchKaramel karamel.passthru.lib;
+      };
+      krml = karamel.passthru.lib;
 
       charon-packages = inputs.charon.packages.${system};
       charon-ml = charon-packages.charon-ml.override {
