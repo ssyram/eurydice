@@ -2919,6 +2919,41 @@ let population_count env operand destination =
       K.with_type typ (K.ECast (result, typ)))
     unsigned
 
+(** Count trailing zero bits at the original scalar width. Pointer-sized widths come from LLBC
+    targets; inconsistent or wider-than-u64 representations remain unsupported. *)
+let trailing_zero_count env operand destination =
+  let value = expression_of_operand env operand in
+  let representation =
+    match value.K.typ with
+    | K.TInt (UInt8 | Int8) -> Some (Krml.Constant.UInt8, 8)
+    | K.TInt (UInt16 | Int16) -> Some (Krml.Constant.UInt16, 16)
+    | K.TInt (UInt32 | Int32) -> Some (Krml.Constant.UInt32, 32)
+    | K.TInt (UInt64 | Int64) -> Some (Krml.Constant.UInt64, 64)
+    | K.TInt (SizeT | PtrdiffT) ->
+        begin match
+          List.map
+            (fun (_, (target : C.target_info)) -> 8 * target.target_pointer_size)
+            env.crate.target_information
+        with
+        | width :: rest when width > 0 && width <= 64 && List.for_all (( = ) width) rest ->
+            Some (Krml.Constant.SizeT, width)
+        | _ -> None
+        end
+    | _ -> None
+  in
+  Option.map
+    (fun (width, bits) ->
+      let unsigned = K.with_type (K.TInt width) (K.ECast (value, K.TInt width)) in
+      let unsigned = K.with_type (K.TInt UInt64) (K.ECast (unsigned, K.TInt UInt64)) in
+      let width = K.with_type (K.TInt UInt32) (K.EConstant (UInt32, string_of_int bits)) in
+      let result =
+        K.with_type (K.TInt UInt32)
+          (K.EApp (Builtin.expr_of_builtin Builtin.trailing_zeros64, [ unsigned; width ]))
+      in
+      let typ = typ_of_ty env destination in
+      K.with_type typ (K.ECast (result, typ)))
+    representation
+
 (** Return the compiler-provided intrinsic name, independently of mono name suffixes. *)
 let intrinsic_name env (pointer : C.fn_ptr) =
   match pointer.kind with
@@ -3913,6 +3948,7 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
       let intrinsic =
         match intrinsic_name env fn_ptr, args with
         | Some "ctpop", [ operand ] -> population_count env operand dest.ty
+        | Some ("cttz" | "cttz_nonzero"), [ operand ] -> trailing_zero_count env operand dest.ty
         | Some "exact_div", [ left; right ] ->
             let left = expression_of_operand env left and right = expression_of_operand env right in
             begin match left.typ, right.typ with

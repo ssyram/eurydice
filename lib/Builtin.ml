@@ -9,6 +9,7 @@ let skip =
     [
       [ "Eurydice" ], "assert";
       [ "Eurydice" ], "bit_count64";
+      [ "Eurydice" ], "trailing_zeros64";
       [ "Eurydice" ], "compare_bytes";
       [ "Eurydice" ], "pointer_distance";
       [], "UNIT_METADATA";
@@ -561,6 +562,17 @@ let bit_count64 =
     n_type_args = 0;
     cg_args = [];
     arg_names = [ "bits" ];
+  }
+
+(** Count low zero bits after zero-extending the original integer. The source width is returned for
+    zero; nonzero inputs have the same trailing-zero count at every wider integer width. *)
+let trailing_zeros64 =
+  {
+    name = [ "Eurydice" ], "trailing_zeros64";
+    typ = Krml.Helpers.fold_arrow [ K.TInt UInt64; K.TInt UInt32 ] (K.TInt UInt32);
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "bits"; "source_width" ];
   }
 
 (** Compare equal-length byte regions lexicographically, retaining only the sign contract. *)
@@ -1313,6 +1325,14 @@ let builtin_funcs =
 
 let builtin_defined_funcs =
   [
+    K.DExternal
+      ( None,
+        [ Krml.Common.Private ],
+        0,
+        0,
+        trailing_zeros64.name,
+        trailing_zeros64.typ,
+        trailing_zeros64.arg_names );
     K.DExternal
       ( None,
         [ Krml.Common.Private ],

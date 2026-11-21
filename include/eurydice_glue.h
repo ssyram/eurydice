@@ -100,6 +100,25 @@ static inline ptrdiff_t Eurydice_pointer_distance(const uint8_t *left,
 
 // BIT COUNTS
 
+/* Preserve the original integer width for zero inputs. The nonzero intrinsic
+   uses the same computation on its valid domain, where bits must not be zero.
+ */
+static inline uint32_t Eurydice_trailing_zeros64(uint64_t bits,
+                                                 uint32_t source_width) {
+  if (bits == 0)
+    return source_width;
+#if defined(__GNUC__) || defined(__clang__)
+  return (uint32_t)__builtin_ctzll(bits);
+#else
+  uint32_t count = 0;
+  while ((bits & UINT64_C(1)) == 0) {
+    ++count;
+    bits >>= 1;
+  }
+  return count;
+#endif
+}
+
 #if defined(__GNUC__) || defined(__clang__)
 #define EURYDICE_BIT_COUNT64(bits)                                             \
   ((uint32_t)__builtin_popcountll((uint64_t)(bits)))
