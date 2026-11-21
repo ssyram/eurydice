@@ -122,3 +122,10 @@
 --include=core::num::_::repeat_u8
 --include=core::num::_::is_multiple_of
 --include=core::num::_::from_ne_bytes
+--include=core::ub_checks
+--include=core::num::_::abs_diff
+--include=core::num::_::unsigned_abs
+--include=core::num::_::wrapping_abs
+--include=core::num::_::wrapping_neg
+--include=core::num::_::is_negative
+--include=core::panicking::panic_nounwind
