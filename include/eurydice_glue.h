@@ -60,6 +60,15 @@ using std::type_identity_t;
 
 // POINTER BYTE OFFSETS
 
+/* Function pointers may be converted to another function-pointer type for
+   comparison and back, but must not be called at an incompatible signature. */
+typedef void (*Eurydice_erased_function_pointer)(void);
+static inline bool
+Eurydice_function_pointer_equal(Eurydice_erased_function_pointer left,
+                                Eurydice_erased_function_pointer right) {
+  return left == right;
+}
+
 /* Add a signed byte offset under Rust's in-bounds precondition. A zero offset
    preserves the original pointer, including null and zero-sized addresses. */
 static inline const void *Eurydice_pointer_offset_const(const void *base,

@@ -14,6 +14,8 @@ let skip =
       [ "Eurydice" ], "pointer_distance";
       [ "Eurydice" ], "wrapping_pointer_offset";
       [ "Eurydice" ], "promise_alignment";
+      [ "Eurydice" ], "function_pointer_transmute";
+      [ "Eurydice" ], "function_pointer_equal";
       [], "UNIT_METADATA";
     ]
 
@@ -352,6 +354,29 @@ let array_repeat =
     n_type_args = 1;
     cg_args = [ TInt SizeT ];
     arg_names = [ "init" ];
+  }
+
+(** Preserve a function pointer bitcast until known targets can be recorded after specialization.
+    The marker must disappear before C emission; it is never a runtime stub. *)
+let function_pointer_transmute =
+  {
+    name = [ "Eurydice" ], "function_pointer_transmute";
+    typ = Krml.Helpers.fold_arrow [ TBound 1 ] (TBound 0);
+    n_type_args = 2;
+    cg_args = [];
+    arg_names = [ "function" ];
+  }
+
+(** Compare function addresses through a canonical function-pointer type, never an object pointer.
+    Both arguments are converted only for comparison; neither is invoked at the erased type. *)
+let function_pointer_equal =
+  let pointer = K.TArrow (K.TUnit, K.TUnit) in
+  {
+    name = [ "Eurydice" ], "function_pointer_equal";
+    typ = Krml.Helpers.fold_arrow [ pointer; pointer ] TBool;
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "left"; "right" ];
   }
 
 (* Eurydice_discriminant<T,U>(x: T) -> U
@@ -1299,6 +1324,7 @@ let builtin_funcs =
     array_to_subslice_from_mono;*)
     sizeof;
     const_eval_check;
+    function_pointer_transmute;
     alignof;
     array_repeat;
     array_eq;
@@ -1350,6 +1376,14 @@ let builtin_funcs =
 
 let builtin_defined_funcs =
   [
+    K.DExternal
+      ( None,
+        [ Krml.Common.Private ],
+        0,
+        0,
+        function_pointer_equal.name,
+        function_pointer_equal.typ,
+        function_pointer_equal.arg_names );
     K.DExternal
       ( None,
         [ Krml.Common.Private ],

@@ -133,3 +133,5 @@
 --include=core::num::_::checked_add_unsigned
 --include=core::num::_::overflowing_add_unsigned
 --include=core::hint::unreachable_unchecked
+--include=core::fmt::_::new
+--include=core::fmt::rt::_::new_display

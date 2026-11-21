@@ -2840,6 +2840,17 @@ let representation_transmute env operand destination =
           (* Raw thin pointers and pointer-sized integers share their address representation.
              Do not extend this to references, function pointers, fat pointers or other widths. *)
           begin match source, destination, source_type, destination_type with
+          | C.TFnPtr source, C.TFnPtr destination, K.TArrow _, K.TArrow _
+            when source.binder_value.abi = destination.binder_value.abi
+                 && (not source.binder_value.is_variadic)
+                 && not destination.binder_value.is_variadic ->
+              let value = expression_of_operand env operand in
+              Some
+                (K.with_type destination_type
+                   (K.EApp
+                      ( Builtin.expr_of_builtin_t Builtin.function_pointer_transmute
+                          [ source_type; destination_type ],
+                        [ value ] )))
           | C.TRawPtr _, _, K.TBuf _, K.TInt (SizeT | PtrdiffT) when pointer_integer destination ->
               Some
                 (K.with_type destination_type
