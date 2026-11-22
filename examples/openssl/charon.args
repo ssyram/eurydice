@@ -135,3 +135,9 @@
 --include=core::hint::unreachable_unchecked
 --include=core::fmt::_::new
 --include=core::fmt::rt::_::new_display
+--include=core::slice::ascii
+--include=core::num::_::is_ascii
+--include=core::slice::_::iter
+--include=core::slice::_::as_chunks
+--include=core::slice::_::as_chunks_unchecked
+--include=core::slice::_::split_at_unchecked

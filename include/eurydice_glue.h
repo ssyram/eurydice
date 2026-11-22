@@ -16,6 +16,28 @@
 #include "krml/internal/target.h"
 #include "krml/lowstar_endianness.h"
 
+/* Rust's x86 SSE2 integer vector has the native compiler vector ABI. Keep loads
+   unaligned and use intrinsic byte ordering for the sign-bit mask. */
+#if defined(__SSE2__) || defined(_M_X64) ||                                    \
+    (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
+#include <emmintrin.h>
+typedef __m128i Eurydice_m128i;
+
+static inline Eurydice_m128i
+Eurydice_sse2_loadu_si128(const Eurydice_m128i *pointer) {
+  return _mm_loadu_si128(pointer);
+}
+
+static inline Eurydice_m128i Eurydice_sse2_or_si128(Eurydice_m128i left,
+                                                    Eurydice_m128i right) {
+  return _mm_or_si128(left, right);
+}
+
+static inline int32_t Eurydice_sse2_movemask_epi8(Eurydice_m128i value) {
+  return _mm_movemask_epi8(value);
+}
+#endif
+
 // C++ HELPERS
 
 #if defined(__cplusplus)

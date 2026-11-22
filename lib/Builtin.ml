@@ -16,6 +16,10 @@ let skip =
       [ "Eurydice" ], "promise_alignment";
       [ "Eurydice" ], "function_pointer_transmute";
       [ "Eurydice" ], "function_pointer_equal";
+      [ "Eurydice" ], "m128i";
+      [ "Eurydice" ], "sse2_loadu_si128";
+      [ "Eurydice" ], "sse2_or_si128";
+      [ "Eurydice" ], "sse2_movemask_epi8";
       [], "UNIT_METADATA";
     ]
 
@@ -24,6 +28,7 @@ let skip =
 let char_t = K.(TInt UInt32)
 let c_void_t = K.TQualified ([ "Eurydice" ], "c_void_t")
 let c_char_t = K.TQualified ([ "Eurydice" ], "c_char_t")
+let m128i = K.TQualified ([ "Eurydice" ], "m128i")
 let int128_t = K.TQualified ([ "Eurydice"; "Int128" ], "int128_t")
 let uint128_t = K.TQualified ([ "Eurydice"; "Int128" ], "uint128_t")
 
@@ -589,6 +594,36 @@ let bit_count64 =
     n_type_args = 0;
     cg_args = [];
     arg_names = [ "bits" ];
+  }
+
+(** Native SSE2 operations retain the compiler's vector value and unaligned-load contracts. *)
+let sse2_loadu_si128 =
+  {
+    name = [ "Eurydice" ], "sse2_loadu_si128";
+    typ = Krml.Helpers.fold_arrow [ K.TBuf (m128i, true) ] m128i;
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "pointer" ];
+  }
+
+(** Bitwise OR combines every bit of two 128-bit integer vectors. *)
+let sse2_or_si128 =
+  {
+    name = [ "Eurydice" ], "sse2_or_si128";
+    typ = Krml.Helpers.fold_arrow [ m128i; m128i ] m128i;
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "left"; "right" ];
+  }
+
+(** Extract byte sign bits into the low sixteen bits of a zero-extended signed result. *)
+let sse2_movemask_epi8 =
+  {
+    name = [ "Eurydice" ], "sse2_movemask_epi8";
+    typ = Krml.Helpers.fold_arrow [ m128i ] (K.TInt Int32);
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "value" ];
   }
 
 (** Count low zero bits after zero-extending the original integer. The source width is returned for
@@ -1323,6 +1358,9 @@ let builtin_funcs =
     array_to_subslice_to_mono;
     array_to_subslice_from_mono;*)
     sizeof;
+    sse2_loadu_si128;
+    sse2_or_si128;
+    sse2_movemask_epi8;
     const_eval_check;
     function_pointer_transmute;
     alignof;
@@ -1470,7 +1508,12 @@ let files =
            K.DExternal (None, flags, List.length cg_args, n_type_args, name, typ, arg_names))
          builtin_funcs
        @ builtin_defined_funcs
-       @ [ nonzero_def; static_assert; c_string_def ]
+       @ [
+           nonzero_def;
+           static_assert;
+           c_string_def;
+           K.DType (([ "Eurydice" ], "m128i"), [], 0, 0, Forward Krml.Common.FStruct);
+         ]
      in
      "Eurydice", externals);
   ]

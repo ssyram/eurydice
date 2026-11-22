@@ -295,6 +295,9 @@ module RustNames = struct
     parse_pattern "core::ops::bit::Shr<&'_ u8, i32>::shr", Builtin.shr_pv_u8;
 
     (* misc *)
+    parse_pattern "core::core_arch::x86::sse2::_mm_loadu_si128", Builtin.sse2_loadu_si128;
+    parse_pattern "core::core_arch::x86::sse2::_mm_or_si128", Builtin.sse2_or_si128;
+    parse_pattern "core::core_arch::x86::sse2::_mm_movemask_epi8", Builtin.sse2_movemask_epi8;
     parse_pattern "core::cmp::Ord<u32>::min", Builtin.min_u32;
     parse_pattern "core::cmp::Ord::min<u32>", Builtin.min_u32;
     parse_pattern "core::cmp::Ord<usize>::min", Builtin.min_usize;
@@ -332,6 +335,12 @@ module RustNames = struct
   let is_vec env = match_pattern_with_type_decl_id env.name_ctx config (mk_empty_maps ()) vec
   let is_range env = match_pattern_with_type_decl_id env.name_ctx config (mk_empty_maps ()) range
   let is_option env = match_pattern_with_type_decl_id env.name_ctx config (mk_empty_maps ()) option
+
+  (** Recognize the compiler's SSE2 integer vector independently of its opaque extraction layout. *)
+  let is_m128i env id =
+    Charon.NameMatcher.match_name env.name_ctx config
+      (parse_pattern "core::core_arch::x86::__m128i")
+      (env.get_nth_type id).item_meta.name
 end
 
 let string_of_pattern pattern = Charon.NameMatcher.(pattern_to_string { tgt = TkPattern } pattern)
@@ -831,6 +840,7 @@ and typ_of_ty (env : env) (ty : Charon.Types.ty) : K.typ =
   (* C doesn't have an empty type. It's fine to pretend it's unit. *)
   | TNever -> TUnit
   | TDynTrait _ -> failwith "TODO: dyn Trait"
+  | TAdt { id; builtin = None; _ } when RustNames.is_m128i env id -> Builtin.m128i
   | TAdt ({ builtin = Some TBox; _ } as tref) ->
       let ({ C.types; _ } : C.generic_args) =
         Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref
@@ -4426,6 +4436,7 @@ let slice_constructor_definition env (decl : C.fun_decl) =
 
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
+  | IdType id when RustNames.is_m128i env id -> None
   | IdFun id when is_assert_failed env (env.get_nth_function id).item_meta.name -> None
   | IdFun id when is_slice_constructor (env.get_nth_function id) ->
       Some (slice_constructor_definition env (env.get_nth_function id))
