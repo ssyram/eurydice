@@ -2750,9 +2750,10 @@ let representation_wrapper_transmute env operand destination =
       in
       wrap [] destination)
 
-(** Copy the object representation between sized integers and equal-sized byte arrays. Fresh locals
-    keep evaluation single-shot and avoid aliasing violations. This runtime lowering deliberately
-    does not pretend that memcpy is a C static constant expression. *)
+(** Copy the object representation between sized integers and equal-sized byte arrays, or between
+    fixed arrays of supported integers. Fresh locals keep evaluation single-shot and avoid aliasing
+    violations. This runtime lowering is not a C static constant expression; aggregate layouts and
+    zero-sized array copies are deliberately not inferred. *)
 let byte_array_transmute env operand destination =
   let target_pointer_bytes () =
     match
@@ -2778,6 +2779,20 @@ let byte_array_transmute env operand destination =
         Some (Charon.Scalars.get_val count)
     | _ -> None
   in
+  let rec integer_array_size = function
+    | C.TArray (element, { kind = CInteger count; _ }, _) ->
+        let element_size =
+          match scalar_size element with
+          | Some size -> Some (Z.of_int size)
+          | None -> integer_array_size element
+        in
+        let count = Charon.Scalars.get_val count in
+        if Z.sign count < 0 then
+          None
+        else
+          Option.map (Z.mul count) element_size
+    | _ -> None
+  in
   let source = ty_of_operand operand in
   let bytes =
     match
@@ -2785,7 +2800,14 @@ let byte_array_transmute env operand destination =
     with
     | Some size, Some count, _, _ when Z.equal count (Z.of_int size) -> Some size
     | _, _, Some count, Some size when Z.equal count (Z.of_int size) -> Some size
-    | _ -> None
+    | _ ->
+        begin match integer_array_size source, integer_array_size destination with
+        | Some source_size, Some destination_size
+          when Z.equal source_size destination_size
+               && Z.sign source_size > 0
+               && Z.fits_int source_size -> Some (Z.to_int source_size)
+        | _ -> None
+        end
   in
   Option.map
     (fun size ->
