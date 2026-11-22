@@ -160,3 +160,5 @@
 --include=alloc::string::_::deref
 --include=alloc::string::_::from_utf8
 --include=alloc::string::_::as_str
+--include=alloc::vec::_::index_mut
+--include=alloc::vec::_::into_iter
