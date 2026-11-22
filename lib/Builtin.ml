@@ -831,6 +831,17 @@ let vec_capacity =
 let vec_data_shared = vec_observer "vec_data_shared" true (TBuf (TBound 0, true))
 let vec_data_mut = vec_observer "vec_data_mut" false (TBuf (TBound 0, false))
 
+(** Update only the initialized length of a Global vector. The caller must ensure the added elements
+    are initialized; the runtime checks the capacity bound. *)
+let vec_set_length =
+  {
+    name = [ "Eurydice" ], "vec_set_length";
+    typ = Krml.Helpers.fold_arrow [ TBuf (mk_vec (TBound 0), false); TInt SizeT; TInt SizeT ] TUnit;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "v"; "length"; "element_size" ];
+  }
+
 (* Compute a layout from a type *)
 let layout =
   {
@@ -1501,6 +1512,7 @@ let builtin_funcs =
     vec_empty;
     vec_length;
     vec_capacity;
+    vec_set_length;
     vec_data_shared;
     vec_data_mut;
     layout;

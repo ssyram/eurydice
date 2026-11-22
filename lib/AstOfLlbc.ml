@@ -4473,7 +4473,17 @@ let vector_operation env (decl : C.fun_decl) =
           Some operation
         else
           None)
-      [ "new"; "len"; "capacity"; "is_empty"; "as_ptr"; "as_mut_ptr"; "as_slice"; "as_mut_slice" ]
+      [
+        "new";
+        "len";
+        "capacity";
+        "is_empty";
+        "as_ptr";
+        "as_mut_ptr";
+        "as_slice";
+        "as_mut_slice";
+        "set_len";
+      ]
   in
   match inherent with
   | Some _ -> inherent
@@ -4506,6 +4516,7 @@ let vector_definition env (decl : C.fun_decl) operation =
     match output, inputs with
     | TApp (lid, [ t ]), [ TUnit ] when lid = Builtin.vec -> t
     | _, [ TBuf (TApp (lid, [ t ]), _) ] when lid = Builtin.vec -> t
+    | TUnit, [ TBuf (TApp (lid, [ t ]), false); TInt SizeT ] when lid = Builtin.vec -> t
     | _ -> failwith "Unsupported vector observer signature"
   in
   let app builtin arguments =
@@ -4513,7 +4524,7 @@ let vector_definition env (decl : C.fun_decl) operation =
     let result, _ = Krml.Helpers.flatten_arrow callee.typ in
     with_type result (EApp (callee, arguments))
   in
-  let receiver = with_type (List.hd inputs) (EBound 0) in
+  let receiver = with_type (List.hd inputs) (EBound (List.length inputs - 1)) in
   let body =
     match operation with
     | "new" ->
@@ -4572,6 +4583,12 @@ let vector_definition env (decl : C.fun_decl) operation =
             (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
         in
         app Builtin.vec_capacity [ receiver; size ]
+    | "set_len" ->
+        let size =
+          with_type (TInt SizeT)
+            (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
+        in
+        app Builtin.vec_set_length [ receiver; with_type (TInt SizeT) (EBound 0); size ]
     | "is_empty" ->
         with_type TBool
           (EApp

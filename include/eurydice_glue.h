@@ -748,6 +748,23 @@ static inline Eurydice_vec Eurydice_vec_empty2(size_t element_size,
 #define Eurydice_vec_data_shared(v, T, Ret) ((Ret)((v)->ptr))
 #define Eurydice_vec_data_mut(v, T, Ret) ((Ret)((v)->ptr))
 
+/* Change the initialized length without allocating, initializing, or dropping
+ * elements. Rust's unsafe caller contract supplies initialization; reject an
+ * invalid capacity before changing the vector. ZST capacity is always SIZE_MAX.
+ */
+static inline void Eurydice_vec_set_length2(Eurydice_vec *v, size_t length,
+                                            size_t element_size) {
+  size_t capacity = element_size == 0 ? SIZE_MAX : v->capacity;
+  if (length > capacity) {
+    KRML_HOST_EPRINTF("Vec::set_len exceeds capacity\n");
+    KRML_HOST_EXIT(255);
+  }
+  v->len = length;
+}
+
+#define Eurydice_vec_set_length(v, length, size, T, _)                         \
+  Eurydice_vec_set_length2((v), (length), (size))
+
 // This is a helper that Eurydice has special knowledge about. Essentially,
 // allocation functions return a result type that has been monomorphized, say,
 // Result_XY; this means we need to do something like:
