@@ -141,3 +141,15 @@
 --include=core::slice::_::as_chunks
 --include=core::slice::_::as_chunks_unchecked
 --include=core::slice::_::split_at_unchecked
+--include=core::str::_::ends_with
+--include=core::str::pattern
+--include=core::char::methods::_::encode_utf8
+--include=core::slice::_::ends_with
+--include=core::char::methods::encode_utf8_raw
+--include=core::char::methods::encode_utf8_raw_unchecked
+--include=core::char::methods::len_utf8
+--include=core::char::TAG_CONT
+--include=core::char::TAG_TWO_B
+--include=core::char::TAG_THREE_B
+--include=core::char::TAG_FOUR_B
+--include=core::fmt::rt::_::new_upper_hex
