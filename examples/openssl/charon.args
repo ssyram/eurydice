@@ -173,3 +173,8 @@
 --include=core::num::_::unchecked_neg
 --include=core::num::_::overflowing_neg
 --include=core::unicode
+--include=alloc::borrow::Cow
+--include=alloc::borrow::_::deref
+--include=alloc::borrow::_::into_owned
+--include=alloc::str::_::borrow
+--include=alloc::string::_::index
