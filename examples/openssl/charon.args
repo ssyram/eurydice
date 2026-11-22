@@ -162,3 +162,14 @@
 --include=alloc::string::_::as_str
 --include=alloc::vec::_::index_mut
 --include=alloc::vec::_::into_iter
+--include=core::str::_::trim
+--include=core::str::_::trim_matches
+--include=core::str::iter
+--include=core::str::_::char_indices
+--include=core::str::_::chars
+--include=core::str::_::get_unchecked
+--include=core::char::methods
+--include=core::char::convert
+--include=core::num::_::unchecked_neg
+--include=core::num::_::overflowing_neg
+--include=core::unicode
