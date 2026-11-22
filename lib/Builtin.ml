@@ -1065,6 +1065,66 @@ let slice_subslice_mono_func const =
 let slice_subslice_mono_func_shared = slice_subslice_mono_func true
 let slice_subslice_mono_func_mut = slice_subslice_mono_func false
 
+(** Build a monomorphic slice prefix or suffix. [from] selects RangeFrom rather than RangeTo;
+    [const] selects a shared rather than mutable borrow. Bounds failures abort before any pointer
+    arithmetic. Zero-sized elements retain the original data address while metadata changes. *)
+let slice_subslice_open_mono_func const from =
+  let open Krml in
+  let open Ast in
+  let element_t = TBound 0 in
+  let slice_t = mk_slice ~const element_t in
+  let range_name, helper =
+    if from then
+      "RangeFrom", "slice_subslice_from_mono"
+    else
+      "RangeTo", "slice_subslice_to_mono"
+  in
+  let range_t = TQualified ([ "core"; "ops"; "range"; range_name ], "<usize>") in
+  let lid = [ "Eurydice" ], helper ^ suffix_of_const const in
+  let binders = [ Helpers.fresh_binder "s" slice_t; Helpers.fresh_binder "r" range_t ] in
+  let slice = with_type slice_t (EBound 1) in
+  let range = with_type range_t (EBound 0) in
+  let data = with_type (TBuf (element_t, const)) (EField (slice, "ptr")) in
+  let length = mk_sizeT (EField (slice, "meta")) in
+  let bound =
+    mk_sizeT
+      (EField
+         ( range,
+           if from then
+             "start"
+           else
+             "end" ))
+  in
+  let valid = with_type TBool (EApp (Helpers.mk_op Lte (TInt SizeT), [ bound; length ])) in
+  let value =
+    if from then
+      let size = mk_sizeT (EApp (expr_of_builtin_t sizeof [ element_t ], [ Helpers.eunit ])) in
+      let zero_sized =
+        with_type TBool (EApp (Helpers.mk_op Eq (TInt SizeT), [ size; Helpers.zero_usize ]))
+      in
+      let meta = mk_sizeT (EApp (Helpers.mk_op Sub (TInt SizeT), [ length; bound ])) in
+      let pack ptr = with_type slice_t (EFlat [ Some "ptr", ptr; Some "meta", meta ]) in
+      with_type slice_t
+        (EIfThenElse (zero_sized, pack data, pack (with_type data.typ (EBufSub (data, bound)))))
+    else
+      with_type slice_t (EFlat [ Some "ptr", data; Some "meta", bound ])
+  in
+  let failure = with_type slice_t (EAbort (Some slice_t, Some "slice range out of bounds")) in
+  DFunction
+    ( None,
+      [ Private ],
+      0,
+      1,
+      slice_t,
+      lid,
+      binders,
+      with_type slice_t (EIfThenElse (valid, value, failure)) )
+
+let slice_subslice_to_mono_func_shared = slice_subslice_open_mono_func true false
+let slice_subslice_to_mono_func_mut = slice_subslice_open_mono_func false false
+let slice_subslice_from_mono_func_shared = slice_subslice_open_mono_func true true
+let slice_subslice_from_mono_func_mut = slice_subslice_open_mono_func false true
+
 (* let slice_subslice_to<T, _, _> (r: RangeTo<SizeT>, s : DstRef<T,N>)
    = dst_ref { ptr = s.ptr ; meta = r.end } *)
 let slice_subslice_to_func const =
@@ -1488,6 +1548,10 @@ let builtin_defined_funcs =
     slice_subslice_func_mut;
     slice_subslice_mono_func_shared;
     slice_subslice_mono_func_mut;
+    slice_subslice_to_mono_func_shared;
+    slice_subslice_to_mono_func_mut;
+    slice_subslice_from_mono_func_shared;
+    slice_subslice_from_mono_func_mut;
     slice_subslice_to_func_shared;
     slice_subslice_to_func_mut;
     slice_subslice_from_func_shared;

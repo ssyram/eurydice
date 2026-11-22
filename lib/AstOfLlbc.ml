@@ -252,6 +252,10 @@ module RustNames = struct
     (* slices: mono *)
     parse_pattern "core::slice::index::{core::ops::index::Index<[@T], @I>}::index<'_, @, core::ops::range::Range<usize>>", builtin_of_function Builtin.(slice_subslice_mono_func_mut || slice_subslice_mono_func_shared);
     parse_pattern "core::slice::index::{core::ops::index::IndexMut<[@T], @I>}::index_mut<'_, @, core::ops::range::Range<usize>>", builtin_of_function Builtin.slice_subslice_mono_func_mut;
+    parse_pattern "core::slice::index::{core::ops::index::Index<[@T], @I>}::index<'_, @, core::ops::range::RangeTo<usize>>", builtin_of_function Builtin.(slice_subslice_to_mono_func_mut || slice_subslice_to_mono_func_shared);
+    parse_pattern "core::slice::index::{core::ops::index::IndexMut<[@T], @I>}::index_mut<'_, @, core::ops::range::RangeTo<usize>>", builtin_of_function Builtin.slice_subslice_to_mono_func_mut;
+    parse_pattern "core::slice::index::{core::ops::index::Index<[@T], @I>}::index<'_, @, core::ops::range::RangeFrom<usize>>", builtin_of_function Builtin.(slice_subslice_from_mono_func_mut || slice_subslice_from_mono_func_shared);
+    parse_pattern "core::slice::index::{core::ops::index::IndexMut<[@T], @I>}::index_mut<'_, @, core::ops::range::RangeFrom<usize>>", builtin_of_function Builtin.slice_subslice_from_mono_func_mut;
 
     parse_pattern "core::slice::index::{core::ops::index::Index<[@T], @I, @Clause2_Output>}::index<'_, @, core::ops::range::Range<usize>, [@]>", builtin_of_function Builtin.(slice_subslice_func_mut || slice_subslice_func_shared);
     parse_pattern "core::slice::index::{core::ops::index::IndexMut<[@T], @I, @Clause2_Output>}::index_mut<'_, @, core::ops::range::Range<usize>, [@]>", builtin_of_function Builtin.slice_subslice_func_mut;
