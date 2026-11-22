@@ -4483,6 +4483,7 @@ let vector_operation env (decl : C.fun_decl) =
         "as_slice";
         "as_mut_slice";
         "set_len";
+        "pop";
       ]
   in
   match inherent with
@@ -4589,6 +4590,86 @@ let vector_definition env (decl : C.fun_decl) operation =
             (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
         in
         app Builtin.vec_set_length [ receiver; with_type (TInt SizeT) (EBound 0); size ]
+    | "pop" ->
+        if scheme.n <> 0 || scheme.n_cgs <> 0 then
+          failwith "Vector pop requires monomorphic element types";
+        (* Moving out of the final initialized slot changes only length. Do not
+           read the slot for Rust unit, which has no backing element storage. *)
+        let length = app Builtin.vec_length [ receiver ] in
+        let empty =
+          with_type TBool
+            (EApp (Krml.Helpers.mk_op Eq (TInt SizeT), [ length; Krml.Helpers.zero_usize ]))
+        in
+        let size =
+          with_type (TInt SizeT)
+            (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
+        in
+        let shortened =
+          with_type (TInt SizeT)
+            (EApp
+               ( Krml.Helpers.mk_op Sub (TInt SizeT),
+                 [ length; with_type (TInt SizeT) (EConstant (SizeT, "1")) ] ))
+        in
+        let moved =
+          if element = TUnit then
+            Krml.Helpers.eunit
+          else
+            let rust_element =
+              match decl.signature.inputs with
+              | C.TRef (_, C.TAdt tref, _) :: _ ->
+                  let generics =
+                    Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref
+                  in
+                  List.hd generics.types
+              | _ -> failwith "Expected a mutable vector receiver"
+            in
+            (* Rust layout also detects user-defined ZSTs before datatype erasure. *)
+            let is_zero expression =
+              match expression.node with
+              | EConstant (_, "0") -> true
+              | _ -> false
+            in
+            let rec zero_sized = function
+              | C.TAdt ({ builtin = Some C.TTuple; _ } as tref) ->
+                  let generics =
+                    Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref
+                  in
+                  List.for_all zero_sized generics.types
+              | C.TAdt { builtin = None; id; _ } ->
+                  let layouts = (env.get_nth_type id).layout in
+                  let sizes =
+                    List.map
+                      (fun (_, layout) ->
+                        match layout.C.size.chosen with
+                        | Some (C.SizeExprConstant { kind = C.CInteger value; _ }) ->
+                            Some (is_zero (expression_of_integer_value value))
+                        | _ -> None)
+                      layouts
+                  in
+                  begin match sizes with
+                  | Some zero :: rest when List.for_all (( = ) (Some zero)) rest -> zero
+                  | _ -> failwith "Missing or target-dependent Rust vector element size"
+                  end
+              | C.TArray (item, length, _) ->
+                  is_zero (expression_of_const_generic env length) || zero_sized item
+              | C.TPattern (ty, _) -> zero_sized ty
+              | _ -> false
+            in
+            if zero_sized rust_element then
+              with_type element EAny
+            else
+              with_type element (EBufRead (app Builtin.vec_data_mut [ receiver ], length))
+        in
+        with_type output
+          (EIfThenElse
+             ( empty,
+               with_type output (ECons ("None", [])),
+               with_type output
+                 (ESequence
+                    [
+                      app Builtin.vec_set_length [ receiver; shortened; size ];
+                      with_type output (ECons ("Some", [ moved ]));
+                    ]) ))
     | "is_empty" ->
         with_type TBool
           (EApp
