@@ -346,6 +346,12 @@ let pattern_of_name env name =
   Charon.NameMatcher.(
     name_to_pattern env.name_ctx { tgt = TkPattern; use_trait_decl_refs = true } name)
 
+(** Render a declaration name for an error without relying on pruned generic type metadata. Prefer
+    the usual pattern, then the crate printer, and finally a raw name when either lookup fails. *)
+let diagnostic_name env name =
+  try string_of_pattern (pattern_of_name env name)
+  with _ -> ( try string_of_name env name with _ -> C.show_name name)
+
 (** Render a function reference for diagnostics. Mono names may retain pruned generic declarations;
     fall back to the crate's name printer in that case, without weakening actual call lookup. *)
 let string_of_fn_ptr env fn_ptr =
@@ -4819,13 +4825,21 @@ let decl_of_id env decl =
   | None -> (
       try decl_of_id env decl
       with e ->
+        let backtrace = Printexc.get_backtrace () in
+        let name = try Some (name_of_id env decl) with _ -> None in
         let matches p =
-          Charon.NameMatcher.match_name env.name_ctx RustNames.config p (name_of_id env decl)
+          match name with
+          | None -> false
+          | Some name -> (
+              try Charon.NameMatcher.match_name env.name_ctx RustNames.config p name
+              with _ -> false)
         in
         if not (List.exists matches known_failures) then begin
           Printf.eprintf "ERROR translating %s: %s\n%s"
-            (string_of_pattern (pattern_of_name env (name_of_id env decl)))
-            (Printexc.to_string e) (Printexc.get_backtrace ());
+            (match name with
+            | Some name -> diagnostic_name env name
+            | None -> "<missing declaration metadata>")
+            (Printexc.to_string e) backtrace;
           if not !Options.keep_going then
             exit 255
           else
