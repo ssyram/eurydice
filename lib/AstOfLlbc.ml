@@ -459,8 +459,13 @@ let const_of_tbuf b =
 (* e: Eurydice_dst<t> *)
 let mk_dst_deref _env t e =
   (* ptr_field: t* *)
-  (* XXX need proper const here *)
-  let ptr_field = K.(with_type (TBuf (t, true)) (EField (e, "ptr"))) in
+  let const =
+    match e.K.typ with
+    | K.TApp (lid, _) when lid = Builtin.dst_ref_shared -> true
+    | K.TApp (lid, _) when lid = Builtin.dst_ref_mut -> false
+    | _ -> failwith "Expected a shared or mutable DST reference"
+  in
+  let ptr_field = K.(with_type (TBuf (t, const)) (EField (e, "ptr"))) in
   K.(with_type t (EBufRead (ptr_field, Krml.Helpers.zero_usize)))
 
 let struct_field_name i (field : C.field) =
