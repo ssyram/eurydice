@@ -858,6 +858,11 @@ and typ_of_ty (env : env) (ty : Charon.Types.ty) : K.typ =
       let t =
         match types with
         | [ t ] -> t
+        | [ t; C.TAdt allocator ]
+          when Charon.NameMatcher.match_pattern_with_type_decl_id env.name_ctx RustNames.config
+                 (Charon.NameMatcher.mk_empty_maps ())
+                 (Charon.NameMatcher.parse_pattern "alloc::alloc::Global")
+                 allocator.id allocator.builtin allocator.generics -> t
         | _ -> failwith "Box should have one type argument"
       in
       ptr_typ_of_ty ~const:false env t
@@ -4603,6 +4608,72 @@ let vector_definition env (decl : C.fun_decl) operation =
       List.map (Krml.Helpers.fresh_binder "v") inputs,
       body )
 
+(** Identify ownership-only Global Box conversions, without treating allocation or custom allocator
+    destruction as identity operations. MaybeUninit conversion remains unsafe. *)
+let is_box_pointer_conversion env (decl : C.fun_decl) =
+  let allocator_allowed =
+    match List.rev decl.item_meta.name with
+    | C.PeInstantiated binder :: C.PeIdent ("assume_init", _) :: _ ->
+        begin match binder.binder_value.types with
+        | [ _; C.TAdt tref ] ->
+            Charon.NameMatcher.match_pattern_with_type_decl_id env.name_ctx RustNames.config
+              (Charon.NameMatcher.mk_empty_maps ())
+              (Charon.NameMatcher.parse_pattern "alloc::alloc::Global")
+              tref.id tref.builtin tref.generics
+        | _ -> false
+        end
+    | C.PeIdent ("assume_init", _) :: _ -> false
+    | _ -> true
+  in
+  let name =
+    match List.rev decl.item_meta.name with
+    | C.PeInstantiated _ :: rest -> List.rev rest
+    | _ -> decl.item_meta.name
+  in
+  allocator_allowed
+  && List.exists
+       (fun pattern ->
+         Charon.NameMatcher.match_name env.name_ctx RustNames.config
+           (Charon.NameMatcher.parse_pattern pattern)
+           name)
+       [
+         "alloc::boxed::{Box}::from_raw";
+         "alloc::boxed::{Box}::into_raw";
+         "alloc::boxed::{Box}::assume_init";
+         "alloc::boxed::{alloc::boxed::Box<@T>}::from_raw";
+         "alloc::boxed::{alloc::boxed::Box<@T>}::into_raw";
+         "alloc::boxed::{alloc::boxed::Box<@T, alloc::alloc::Global>}::from_raw";
+         "alloc::boxed::{alloc::boxed::Box<@T, alloc::alloc::Global>}::into_raw";
+         "alloc::boxed::{alloc::boxed::Box<core::mem::maybe_uninit::MaybeUninit<@T>>}::assume_init";
+         "alloc::boxed::{alloc::boxed::Box<core::mem::maybe_uninit::MaybeUninit<@T>, \
+          alloc::alloc::Global>}::assume_init";
+       ]
+
+(** Preserve both the allocation address and any DST metadata during ownership conversion.
+    Initialized MaybeUninit storage may change its pointer's target type, never its bits. *)
+let box_pointer_conversion env (decl : C.fun_decl) =
+  let env = { env with generic_params = decl.generics } in
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  let body =
+    match inputs with
+    | [ input ] when input = output -> K.with_type output (K.EBound 0)
+    | [ (K.TBuf _ as input) ]
+      when match output with
+           | K.TBuf _ -> true
+           | _ -> false -> K.with_type output (K.ECast (K.with_type input (K.EBound 0), output))
+    | _ -> failwith "Unsupported Box pointer conversion representation"
+  in
+  K.DFunction
+    ( None,
+      flags_of_meta decl.item_meta,
+      scheme.n_cgs,
+      scheme.n,
+      output,
+      lid_of_name env decl.item_meta.name,
+      List.map (Krml.Helpers.fresh_binder "pointer") inputs,
+      body )
+
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
   | IdType id when RustNames.is_m128i env id -> None
@@ -4613,6 +4684,8 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
       let decl = env.get_nth_function id in
       let operation = Option.get (vector_operation env decl) in
       Some (vector_definition env decl operation)
+  | IdFun id when is_box_pointer_conversion env (env.get_nth_function id) ->
+      Some (box_pointer_conversion env (env.get_nth_function id))
   | IdType id
     when match (env.get_nth_type id).src with
          | BuiltinType _ -> true
