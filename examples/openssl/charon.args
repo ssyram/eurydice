@@ -178,3 +178,8 @@
 --include=alloc::borrow::_::into_owned
 --include=alloc::str::_::borrow
 --include=alloc::string::_::index
+--include=std::path::Path
+--include=std::ffi::os_str::OsStr
+--include=std::sys::os_str
+--include=std::path::_::as_os_str
+--include=std::ffi::os_str::_::to_str
