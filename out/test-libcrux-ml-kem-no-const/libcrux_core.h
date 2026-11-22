@@ -15,6 +15,13 @@
 extern "C" {
 #endif
 
+typedef struct Eurydice_m128i_x2_s
+{
+  Eurydice_m128i fst;
+  Eurydice_m128i snd;
+}
+Eurydice_m128i_x2;
+
 /**
 A monomorphic instance of Eurydice.dst_ref_mut
 with types int32_t, size_t

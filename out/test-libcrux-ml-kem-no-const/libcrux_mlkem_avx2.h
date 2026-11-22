@@ -20,13 +20,6 @@ extern "C" {
 #include "libcrux_sha3_avx2.h"
 #include "libcrux_core.h"
 
-typedef struct core_core_arch_x86___m128i_x2_s
-{
-  __m128i fst;
-  __m128i snd;
-}
-core_core_arch_x86___m128i_x2;
-
 typedef libcrux_sha3_avx2_x4_incremental_KeccakState
 libcrux_ml_kem_hash_functions_avx2_Simd256Hash;
 
@@ -44,12 +37,15 @@ Eurydice_arr_ec libcrux_ml_kem_hash_functions_avx2_H(Eurydice_mut_borrow_slice_u
  making the whole computation pure again.
 */
 __m256i
-libcrux_ml_kem_vector_avx2_serialize_mm256_si256_from_two_si128(__m128i lower, __m128i upper);
+libcrux_ml_kem_vector_avx2_serialize_mm256_si256_from_two_si128(
+  Eurydice_m128i lower,
+  Eurydice_m128i upper
+);
 
 __m256i
 libcrux_ml_kem_vector_avx2_serialize_deserialize_12_deserialize_12_vec(
-  __m128i lower_coefficients0,
-  __m128i upper_coefficients0
+  Eurydice_m128i lower_coefficients0,
+  Eurydice_m128i upper_coefficients0
 );
 
 __m256i
@@ -89,7 +85,7 @@ __m256i libcrux_ml_kem_vector_avx2_deserialize_12_14(Eurydice_mut_borrow_slice_u
 */
 __m256i libcrux_ml_kem_vector_avx2_serialize_mm256_concat_pairs_n(uint8_t n, __m256i x);
 
-core_core_arch_x86___m128i_x2
+Eurydice_m128i_x2
 libcrux_ml_kem_vector_avx2_serialize_serialize_12_serialize_12_vec(__m256i vector);
 
 Eurydice_arr_94 libcrux_ml_kem_vector_avx2_serialize_serialize_12(__m256i vector);
@@ -118,8 +114,8 @@ Eurydice_arr_80 libcrux_ml_kem_vector_avx2_serialize_11_14(__m256i vector);
 
 __m256i
 libcrux_ml_kem_vector_avx2_serialize_deserialize_10_deserialize_10_vec(
-  __m128i lower_coefficients0,
-  __m128i upper_coefficients0
+  Eurydice_m128i lower_coefficients0,
+  Eurydice_m128i upper_coefficients0
 );
 
 __m256i
@@ -132,7 +128,7 @@ This function found in impl {impl libcrux_ml_kem::vector::traits::Operations for
 */
 __m256i libcrux_ml_kem_vector_avx2_deserialize_10_14(Eurydice_mut_borrow_slice_u8 bytes);
 
-core_core_arch_x86___m128i_x2
+Eurydice_m128i_x2
 libcrux_ml_kem_vector_avx2_serialize_serialize_10_serialize_10_vec(__m256i vector);
 
 Eurydice_arr_fc libcrux_ml_kem_vector_avx2_serialize_serialize_10(__m256i vector);
@@ -257,10 +253,10 @@ libcrux_ml_kem_vector_avx2_ntt_multiply_14(
   int16_t zeta3
 );
 
-__m128i
+Eurydice_m128i
 libcrux_ml_kem_vector_avx2_arithmetic_montgomery_multiply_m128i_by_constants(
-  __m128i vec,
-  __m128i constants
+  Eurydice_m128i vec,
+  Eurydice_m128i constants
 );
 
 __m256i libcrux_ml_kem_vector_avx2_ntt_inv_ntt_layer_3_step(__m256i vector, int16_t zeta);

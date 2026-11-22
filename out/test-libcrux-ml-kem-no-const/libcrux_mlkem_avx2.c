@@ -756,22 +756,25 @@ static KRML_MUSTINLINE Eurydice_arr_c7 G_88_af(Eurydice_mut_borrow_slice_u8 inpu
  making the whole computation pure again.
 */
 KRML_MUSTINLINE __m256i
-libcrux_ml_kem_vector_avx2_serialize_mm256_si256_from_two_si128(__m128i lower, __m128i upper)
+libcrux_ml_kem_vector_avx2_serialize_mm256_si256_from_two_si128(
+  Eurydice_m128i lower,
+  Eurydice_m128i upper
+)
 {
   return mm256_inserti128_si256(1, mm256_castsi128_si256(lower), upper, __m256i);
 }
 
 KRML_MUSTINLINE __m256i
 libcrux_ml_kem_vector_avx2_serialize_deserialize_12_deserialize_12_vec(
-  __m128i lower_coefficients0,
-  __m128i upper_coefficients0
+  Eurydice_m128i lower_coefficients0,
+  Eurydice_m128i upper_coefficients0
 )
 {
-  __m128i
+  Eurydice_m128i
   lower_coefficients =
     mm_shuffle_epi8(lower_coefficients0,
       mm_set_epi8(11, 10, 10, 9, 8, 7, 7, 6, 5, 4, 4, 3, 2, 1, 1, 0));
-  __m128i
+  Eurydice_m128i
   upper_coefficients =
     mm_shuffle_epi8(upper_coefficients0,
       mm_set_epi8(15, 14, 14, 13, 12, 11, 11, 10, 9, 8, 8, 7, 6, 5, 5, 4));
@@ -805,11 +808,11 @@ libcrux_ml_kem_vector_avx2_serialize_deserialize_12_deserialize_12_vec(
 KRML_MUSTINLINE __m256i
 libcrux_ml_kem_vector_avx2_serialize_deserialize_12(Eurydice_mut_borrow_slice_u8 bytes)
 {
-  __m128i
+  Eurydice_m128i
   lower_coefficients =
     mm_loadu_si128(Eurydice_slice_subslice_mut_c8(bytes,
         (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = (size_t)16U })));
-  __m128i
+  Eurydice_m128i
   upper_coefficients =
     mm_loadu_si128(Eurydice_slice_subslice_mut_c8(bytes,
         (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)8U, .end = (size_t)24U })));
@@ -822,9 +825,9 @@ KRML_MUSTINLINE Eurydice_array_u8x2
 libcrux_ml_kem_vector_avx2_serialize_serialize_1(__m256i vector)
 {
   __m256i lsb_to_msb = mm256_slli_epi16(15, vector, __m256i);
-  __m128i low_msbs = mm256_castsi256_si128(lsb_to_msb);
-  __m128i high_msbs = mm256_extracti128_si256(1, lsb_to_msb, __m128i);
-  __m128i msbs = mm_packs_epi16(low_msbs, high_msbs);
+  Eurydice_m128i low_msbs = mm256_castsi256_si128(lsb_to_msb);
+  Eurydice_m128i high_msbs = mm256_extracti128_si256(1, lsb_to_msb, Eurydice_m128i);
+  Eurydice_m128i msbs = mm_packs_epi16(low_msbs, high_msbs);
   int32_t bits_packed = mm_movemask_epi8(msbs);
   return
     (
@@ -848,17 +851,20 @@ libcrux_ml_kem_vector_avx2_sampling_rejection_sample(
   Eurydice_arr_b2
   lower_shuffles =
     LIBCRUX_ML_KEM_VECTOR_REJ_SAMPLE_TABLE_REJECTION_SAMPLE_SHUFFLE_TABLE.data[(size_t)(uint32_t)good.data[0U]];
-  __m128i lower_shuffles0 = mm_loadu_si128(Eurydice_array_to_slice_mut_29(&lower_shuffles));
-  __m128i lower_coefficients = mm256_castsi256_si128(potential_coefficients);
-  __m128i lower_coefficients0 = mm_shuffle_epi8(lower_coefficients, lower_shuffles0);
+  Eurydice_m128i
+  lower_shuffles0 = mm_loadu_si128(Eurydice_array_to_slice_mut_29(&lower_shuffles));
+  Eurydice_m128i lower_coefficients = mm256_castsi256_si128(potential_coefficients);
+  Eurydice_m128i lower_coefficients0 = mm_shuffle_epi8(lower_coefficients, lower_shuffles0);
   mm_storeu_si128(output, lower_coefficients0);
   size_t sampled_count = (size_t)core_num__u8__count_ones(good.data[0U]);
   Eurydice_arr_b2
   upper_shuffles =
     LIBCRUX_ML_KEM_VECTOR_REJ_SAMPLE_TABLE_REJECTION_SAMPLE_SHUFFLE_TABLE.data[(size_t)(uint32_t)good.data[1U]];
-  __m128i upper_shuffles0 = mm_loadu_si128(Eurydice_array_to_slice_mut_29(&upper_shuffles));
-  __m128i upper_coefficients = mm256_extracti128_si256(1, potential_coefficients, __m128i);
-  __m128i upper_coefficients0 = mm_shuffle_epi8(upper_coefficients, upper_shuffles0);
+  Eurydice_m128i
+  upper_shuffles0 = mm_loadu_si128(Eurydice_array_to_slice_mut_29(&upper_shuffles));
+  Eurydice_m128i
+  upper_coefficients = mm256_extracti128_si256(1, potential_coefficients, Eurydice_m128i);
+  Eurydice_m128i upper_coefficients0 = mm_shuffle_epi8(upper_coefficients, upper_shuffles0);
   mm_storeu_si128(Eurydice_slice_subslice_mut_a6(output,
       (
         KRML_CLITERAL(core_ops_range_Range_87){
@@ -913,7 +919,7 @@ libcrux_ml_kem_vector_avx2_serialize_mm256_concat_pairs_n(uint8_t n, __m256i x)
       mm256_set_epi16(n0, 1, n0, 1, n0, 1, n0, 1, n0, 1, n0, 1, n0, 1, n0, 1));
 }
 
-KRML_MUSTINLINE core_core_arch_x86___m128i_x2
+KRML_MUSTINLINE Eurydice_m128i_x2
 libcrux_ml_kem_vector_avx2_serialize_serialize_12_serialize_12_vec(__m256i vector)
 {
   __m256i
@@ -958,19 +964,19 @@ libcrux_ml_kem_vector_avx2_serialize_serialize_12_serialize_12_vec(__m256i vecto
         2,
         1,
         0));
-  __m128i lower_8 = mm256_castsi256_si128(adjacent_8_combined);
-  __m128i upper_8 = mm256_extracti128_si256(1, adjacent_8_combined, __m128i);
-  return (KRML_CLITERAL(core_core_arch_x86___m128i_x2){ .fst = lower_8, .snd = upper_8 });
+  Eurydice_m128i lower_8 = mm256_castsi256_si128(adjacent_8_combined);
+  Eurydice_m128i upper_8 = mm256_extracti128_si256(1, adjacent_8_combined, Eurydice_m128i);
+  return (KRML_CLITERAL(Eurydice_m128i_x2){ .fst = lower_8, .snd = upper_8 });
 }
 
 KRML_MUSTINLINE Eurydice_arr_94
 libcrux_ml_kem_vector_avx2_serialize_serialize_12(__m256i vector)
 {
   Eurydice_arr_ec serialized = { .data = { 0U } };
-  core_core_arch_x86___m128i_x2
+  Eurydice_m128i_x2
   uu____0 = libcrux_ml_kem_vector_avx2_serialize_serialize_12_serialize_12_vec(vector);
-  __m128i lower_8 = uu____0.fst;
-  __m128i upper_8 = uu____0.snd;
+  Eurydice_m128i lower_8 = uu____0.fst;
+  Eurydice_m128i upper_8 = uu____0.snd;
   mm_storeu_bytes_si128(Eurydice_array_to_subslice_mut_d44(&serialized,
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = (size_t)16U })),
     lower_8);
@@ -1039,15 +1045,15 @@ KRML_MUSTINLINE Eurydice_arr_80 libcrux_ml_kem_vector_avx2_serialize_11_14(__m25
 
 KRML_MUSTINLINE __m256i
 libcrux_ml_kem_vector_avx2_serialize_deserialize_10_deserialize_10_vec(
-  __m128i lower_coefficients0,
-  __m128i upper_coefficients0
+  Eurydice_m128i lower_coefficients0,
+  Eurydice_m128i upper_coefficients0
 )
 {
-  __m128i
+  Eurydice_m128i
   lower_coefficients =
     mm_shuffle_epi8(lower_coefficients0,
       mm_set_epi8(9, 8, 8, 7, 7, 6, 6, 5, 4, 3, 3, 2, 2, 1, 1, 0));
-  __m128i
+  Eurydice_m128i
   upper_coefficients =
     mm_shuffle_epi8(upper_coefficients0,
       mm_set_epi8(15, 14, 14, 13, 13, 12, 12, 11, 10, 9, 9, 8, 8, 7, 7, 6));
@@ -1109,7 +1115,7 @@ libcrux_ml_kem_vector_avx2_deserialize_10_14(Eurydice_mut_borrow_slice_u8 bytes)
   return libcrux_ml_kem_vector_avx2_deserialize_10(bytes);
 }
 
-core_core_arch_x86___m128i_x2
+Eurydice_m128i_x2
 libcrux_ml_kem_vector_avx2_serialize_serialize_10_serialize_10_vec(__m256i vector)
 {
   __m256i
@@ -1154,18 +1160,18 @@ libcrux_ml_kem_vector_avx2_serialize_serialize_10_serialize_10_vec(__m256i vecto
         2,
         1,
         0));
-  __m128i lower_8 = mm256_castsi256_si128(adjacent_8_combined);
-  __m128i upper_8 = mm256_extracti128_si256(1, adjacent_8_combined, __m128i);
-  return (KRML_CLITERAL(core_core_arch_x86___m128i_x2){ .fst = lower_8, .snd = upper_8 });
+  Eurydice_m128i lower_8 = mm256_castsi256_si128(adjacent_8_combined);
+  Eurydice_m128i upper_8 = mm256_extracti128_si256(1, adjacent_8_combined, Eurydice_m128i);
+  return (KRML_CLITERAL(Eurydice_m128i_x2){ .fst = lower_8, .snd = upper_8 });
 }
 
 KRML_MUSTINLINE Eurydice_arr_fc
 libcrux_ml_kem_vector_avx2_serialize_serialize_10(__m256i vector)
 {
-  core_core_arch_x86___m128i_x2
+  Eurydice_m128i_x2
   uu____0 = libcrux_ml_kem_vector_avx2_serialize_serialize_10_serialize_10_vec(vector);
-  __m128i lower_8 = uu____0.fst;
-  __m128i upper_8 = uu____0.snd;
+  Eurydice_m128i lower_8 = uu____0.fst;
+  Eurydice_m128i upper_8 = uu____0.snd;
   Eurydice_arr_ec serialized = { .data = { 0U } };
   mm_storeu_bytes_si128(Eurydice_array_to_subslice_mut_d44(&serialized,
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = (size_t)16U })),
@@ -1200,7 +1206,7 @@ KRML_MUSTINLINE Eurydice_arr_fc libcrux_ml_kem_vector_avx2_serialize_10_14(__m25
 KRML_MUSTINLINE __m256i
 libcrux_ml_kem_vector_avx2_serialize_deserialize_5(Eurydice_mut_borrow_slice_u8 bytes)
 {
-  __m128i
+  Eurydice_m128i
   coefficients =
     mm_set_epi8((int8_t)(uint32_t)bytes.ptr[9U],
       (int8_t)(uint32_t)bytes.ptr[8U],
@@ -1322,11 +1328,11 @@ libcrux_ml_kem_vector_avx2_serialize_serialize_5(__m256i vector)
     mm256_sllv_epi32(adjacent_8_combined,
       mm256_set_epi32(0, 0, 0, 12, 0, 0, 0, 12));
   __m256i adjacent_8_combined1 = mm256_srli_epi64(12, adjacent_8_combined0, __m256i);
-  __m128i lower_8 = mm256_castsi256_si128(adjacent_8_combined1);
+  Eurydice_m128i lower_8 = mm256_castsi256_si128(adjacent_8_combined1);
   mm_storeu_bytes_si128(Eurydice_array_to_subslice_mut_d44(&serialized,
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)0U, .end = (size_t)16U })),
     lower_8);
-  __m128i upper_8 = mm256_extracti128_si256(1, adjacent_8_combined1, __m128i);
+  Eurydice_m128i upper_8 = mm256_extracti128_si256(1, adjacent_8_combined1, Eurydice_m128i);
   mm_storeu_bytes_si128(Eurydice_array_to_subslice_mut_d44(&serialized,
       (KRML_CLITERAL(core_ops_range_Range_87){ .start = (size_t)5U, .end = (size_t)21U })),
     upper_8);
@@ -1485,7 +1491,7 @@ libcrux_ml_kem_vector_avx2_serialize_serialize_4(__m256i vector)
   combined =
     mm256_permutevar8x32_epi32(adjacent_8_combined,
       mm256_set_epi32(0, 0, 0, 0, 0, 0, 4, 0));
-  __m128i combined0 = mm256_castsi256_si128(combined);
+  Eurydice_m128i combined0 = mm256_castsi256_si128(combined);
   mm_storeu_bytes_si128(Eurydice_array_to_slice_mut_29(&serialized), combined0);
   Eurydice_array_u8x8 arr;
   memcpy(arr.data,
@@ -1644,15 +1650,15 @@ libcrux_ml_kem_vector_avx2_ntt_ntt_multiply(
       0);
   __m256i lhs_shuffled = mm256_shuffle_epi8(lhs, shuffle_with);
   __m256i lhs_shuffled0 = mm256_permute4x64_epi64(216, lhs_shuffled, __m256i);
-  __m128i lhs_evens = mm256_castsi256_si128(lhs_shuffled0);
+  Eurydice_m128i lhs_evens = mm256_castsi256_si128(lhs_shuffled0);
   __m256i lhs_evens0 = mm256_cvtepi16_epi32(lhs_evens);
-  __m128i lhs_odds = mm256_extracti128_si256(1, lhs_shuffled0, __m128i);
+  Eurydice_m128i lhs_odds = mm256_extracti128_si256(1, lhs_shuffled0, Eurydice_m128i);
   __m256i lhs_odds0 = mm256_cvtepi16_epi32(lhs_odds);
   __m256i rhs_shuffled = mm256_shuffle_epi8(rhs, shuffle_with);
   __m256i rhs_shuffled0 = mm256_permute4x64_epi64(216, rhs_shuffled, __m256i);
-  __m128i rhs_evens = mm256_castsi256_si128(rhs_shuffled0);
+  Eurydice_m128i rhs_evens = mm256_castsi256_si128(rhs_shuffled0);
   __m256i rhs_evens0 = mm256_cvtepi16_epi32(rhs_evens);
-  __m128i rhs_odds = mm256_extracti128_si256(1, rhs_shuffled0, __m128i);
+  Eurydice_m128i rhs_odds = mm256_extracti128_si256(1, rhs_shuffled0, Eurydice_m128i);
   __m256i rhs_odds0 = mm256_cvtepi16_epi32(rhs_odds);
   __m256i left = mm256_mullo_epi32(lhs_evens0, rhs_evens0);
   __m256i right = mm256_mullo_epi32(lhs_odds0, rhs_odds0);
@@ -1742,31 +1748,31 @@ libcrux_ml_kem_vector_avx2_ntt_multiply_14(
   return libcrux_ml_kem_vector_avx2_ntt_multiply(lhs, rhs, zeta0, zeta1, zeta2, zeta3);
 }
 
-KRML_MUSTINLINE __m128i
+KRML_MUSTINLINE Eurydice_m128i
 libcrux_ml_kem_vector_avx2_arithmetic_montgomery_multiply_m128i_by_constants(
-  __m128i vec,
-  __m128i constants
+  Eurydice_m128i vec,
+  Eurydice_m128i constants
 )
 {
-  __m128i value_low = mm_mullo_epi16(vec, constants);
-  __m128i
+  Eurydice_m128i value_low = mm_mullo_epi16(vec, constants);
+  Eurydice_m128i
   k =
     mm_mullo_epi16(value_low,
       mm_set1_epi16((int16_t)LIBCRUX_ML_KEM_VECTOR_TRAITS_INVERSE_OF_MODULUS_MOD_MONTGOMERY_R));
-  __m128i modulus = mm_set1_epi16(LIBCRUX_ML_KEM_VECTOR_TRAITS_FIELD_MODULUS);
-  __m128i k_times_modulus = mm_mulhi_epi16(k, modulus);
-  __m128i value_high = mm_mulhi_epi16(vec, constants);
+  Eurydice_m128i modulus = mm_set1_epi16(LIBCRUX_ML_KEM_VECTOR_TRAITS_FIELD_MODULUS);
+  Eurydice_m128i k_times_modulus = mm_mulhi_epi16(k, modulus);
+  Eurydice_m128i value_high = mm_mulhi_epi16(vec, constants);
   return mm_sub_epi16(value_high, k_times_modulus);
 }
 
 KRML_MUSTINLINE __m256i
 libcrux_ml_kem_vector_avx2_ntt_inv_ntt_layer_3_step(__m256i vector, int16_t zeta)
 {
-  __m128i lhs = mm256_extracti128_si256(1, vector, __m128i);
-  __m128i rhs = mm256_castsi256_si128(vector);
-  __m128i lower_coefficients = mm_add_epi16(lhs, rhs);
-  __m128i upper_coefficients = mm_sub_epi16(lhs, rhs);
-  __m128i
+  Eurydice_m128i lhs = mm256_extracti128_si256(1, vector, Eurydice_m128i);
+  Eurydice_m128i rhs = mm256_castsi256_si128(vector);
+  Eurydice_m128i lower_coefficients = mm_add_epi16(lhs, rhs);
+  Eurydice_m128i upper_coefficients = mm_sub_epi16(lhs, rhs);
+  Eurydice_m128i
   upper_coefficients0 =
     libcrux_ml_kem_vector_avx2_arithmetic_montgomery_multiply_m128i_by_constants(upper_coefficients,
       mm_set1_epi16(zeta));
@@ -1950,14 +1956,14 @@ libcrux_ml_kem_vector_avx2_inv_ntt_layer_1_step_14(
 KRML_MUSTINLINE __m256i
 libcrux_ml_kem_vector_avx2_ntt_ntt_layer_3_step(__m256i vector, int16_t zeta)
 {
-  __m128i rhs = mm256_extracti128_si256(1, vector, __m128i);
-  __m128i
+  Eurydice_m128i rhs = mm256_extracti128_si256(1, vector, Eurydice_m128i);
+  Eurydice_m128i
   rhs0 =
     libcrux_ml_kem_vector_avx2_arithmetic_montgomery_multiply_m128i_by_constants(rhs,
       mm_set1_epi16(zeta));
-  __m128i lhs = mm256_castsi256_si128(vector);
-  __m128i lower_coefficients = mm_add_epi16(lhs, rhs0);
-  __m128i upper_coefficients = mm_sub_epi16(lhs, rhs0);
+  Eurydice_m128i lhs = mm256_castsi256_si128(vector);
+  Eurydice_m128i lower_coefficients = mm_add_epi16(lhs, rhs0);
+  Eurydice_m128i upper_coefficients = mm_sub_epi16(lhs, rhs0);
   __m256i combined = mm256_castsi128_si256(lower_coefficients);
   return mm256_inserti128_si256(1, combined, upper_coefficients, __m256i);
 }
@@ -2090,14 +2096,14 @@ static KRML_MUSTINLINE __m256i decompress_ciphertext_coefficient_d1(__m256i vect
 {
   __m256i field_modulus = mm256_set1_epi32((int32_t)LIBCRUX_ML_KEM_VECTOR_TRAITS_FIELD_MODULUS);
   __m256i two_pow_coefficient_bits = mm256_set1_epi32((int32_t)((uint32_t)1 << (uint32_t)4));
-  __m128i coefficients_low = mm256_castsi256_si128(vector);
+  Eurydice_m128i coefficients_low = mm256_castsi256_si128(vector);
   __m256i coefficients_low0 = mm256_cvtepi16_epi32(coefficients_low);
   __m256i decompressed_low = mm256_mullo_epi32(coefficients_low0, field_modulus);
   __m256i decompressed_low0 = mm256_slli_epi32(1, decompressed_low, __m256i);
   __m256i decompressed_low1 = mm256_add_epi32(decompressed_low0, two_pow_coefficient_bits);
   __m256i decompressed_low2 = mm256_srli_epi32(4, decompressed_low1, __m256i);
   __m256i decompressed_low3 = mm256_srli_epi32(1, decompressed_low2, __m256i);
-  __m128i coefficients_high = mm256_extracti128_si256(1, vector, __m128i);
+  Eurydice_m128i coefficients_high = mm256_extracti128_si256(1, vector, Eurydice_m128i);
   __m256i coefficients_high0 = mm256_cvtepi16_epi32(coefficients_high);
   __m256i decompressed_high = mm256_mullo_epi32(coefficients_high0, field_modulus);
   __m256i decompressed_high0 = mm256_slli_epi32(1, decompressed_high, __m256i);
@@ -2117,14 +2123,14 @@ static KRML_MUSTINLINE __m256i decompress_ciphertext_coefficient_f4(__m256i vect
 {
   __m256i field_modulus = mm256_set1_epi32((int32_t)LIBCRUX_ML_KEM_VECTOR_TRAITS_FIELD_MODULUS);
   __m256i two_pow_coefficient_bits = mm256_set1_epi32((int32_t)((uint32_t)1 << (uint32_t)5));
-  __m128i coefficients_low = mm256_castsi256_si128(vector);
+  Eurydice_m128i coefficients_low = mm256_castsi256_si128(vector);
   __m256i coefficients_low0 = mm256_cvtepi16_epi32(coefficients_low);
   __m256i decompressed_low = mm256_mullo_epi32(coefficients_low0, field_modulus);
   __m256i decompressed_low0 = mm256_slli_epi32(1, decompressed_low, __m256i);
   __m256i decompressed_low1 = mm256_add_epi32(decompressed_low0, two_pow_coefficient_bits);
   __m256i decompressed_low2 = mm256_srli_epi32(5, decompressed_low1, __m256i);
   __m256i decompressed_low3 = mm256_srli_epi32(1, decompressed_low2, __m256i);
-  __m128i coefficients_high = mm256_extracti128_si256(1, vector, __m128i);
+  Eurydice_m128i coefficients_high = mm256_extracti128_si256(1, vector, Eurydice_m128i);
   __m256i coefficients_high0 = mm256_cvtepi16_epi32(coefficients_high);
   __m256i decompressed_high = mm256_mullo_epi32(coefficients_high0, field_modulus);
   __m256i decompressed_high0 = mm256_slli_epi32(1, decompressed_high, __m256i);
@@ -2144,14 +2150,14 @@ static KRML_MUSTINLINE __m256i decompress_ciphertext_coefficient_ef(__m256i vect
 {
   __m256i field_modulus = mm256_set1_epi32((int32_t)LIBCRUX_ML_KEM_VECTOR_TRAITS_FIELD_MODULUS);
   __m256i two_pow_coefficient_bits = mm256_set1_epi32((int32_t)((uint32_t)1 << (uint32_t)10));
-  __m128i coefficients_low = mm256_castsi256_si128(vector);
+  Eurydice_m128i coefficients_low = mm256_castsi256_si128(vector);
   __m256i coefficients_low0 = mm256_cvtepi16_epi32(coefficients_low);
   __m256i decompressed_low = mm256_mullo_epi32(coefficients_low0, field_modulus);
   __m256i decompressed_low0 = mm256_slli_epi32(1, decompressed_low, __m256i);
   __m256i decompressed_low1 = mm256_add_epi32(decompressed_low0, two_pow_coefficient_bits);
   __m256i decompressed_low2 = mm256_srli_epi32(10, decompressed_low1, __m256i);
   __m256i decompressed_low3 = mm256_srli_epi32(1, decompressed_low2, __m256i);
-  __m128i coefficients_high = mm256_extracti128_si256(1, vector, __m128i);
+  Eurydice_m128i coefficients_high = mm256_extracti128_si256(1, vector, Eurydice_m128i);
   __m256i coefficients_high0 = mm256_cvtepi16_epi32(coefficients_high);
   __m256i decompressed_high = mm256_mullo_epi32(coefficients_high0, field_modulus);
   __m256i decompressed_high0 = mm256_slli_epi32(1, decompressed_high, __m256i);
@@ -2171,14 +2177,14 @@ static KRML_MUSTINLINE __m256i decompress_ciphertext_coefficient_c4(__m256i vect
 {
   __m256i field_modulus = mm256_set1_epi32((int32_t)LIBCRUX_ML_KEM_VECTOR_TRAITS_FIELD_MODULUS);
   __m256i two_pow_coefficient_bits = mm256_set1_epi32((int32_t)((uint32_t)1 << (uint32_t)11));
-  __m128i coefficients_low = mm256_castsi256_si128(vector);
+  Eurydice_m128i coefficients_low = mm256_castsi256_si128(vector);
   __m256i coefficients_low0 = mm256_cvtepi16_epi32(coefficients_low);
   __m256i decompressed_low = mm256_mullo_epi32(coefficients_low0, field_modulus);
   __m256i decompressed_low0 = mm256_slli_epi32(1, decompressed_low, __m256i);
   __m256i decompressed_low1 = mm256_add_epi32(decompressed_low0, two_pow_coefficient_bits);
   __m256i decompressed_low2 = mm256_srli_epi32(11, decompressed_low1, __m256i);
   __m256i decompressed_low3 = mm256_srli_epi32(1, decompressed_low2, __m256i);
-  __m128i coefficients_high = mm256_extracti128_si256(1, vector, __m128i);
+  Eurydice_m128i coefficients_high = mm256_extracti128_si256(1, vector, Eurydice_m128i);
   __m256i coefficients_high0 = mm256_cvtepi16_epi32(coefficients_high);
   __m256i decompressed_high = mm256_mullo_epi32(coefficients_high0, field_modulus);
   __m256i decompressed_high0 = mm256_slli_epi32(1, decompressed_high, __m256i);
@@ -2296,7 +2302,7 @@ static KRML_MUSTINLINE __m256i compress_ciphertext_coefficient_d1(__m256i vector
     mm256_set1_epi32(((int32_t)LIBCRUX_ML_KEM_VECTOR_TRAITS_FIELD_MODULUS - 1) / 2);
   __m256i compression_factor = mm256_set1_epi32(10321340);
   __m256i coefficient_bits_mask = mm256_set1_epi32((int32_t)((uint32_t)1 << (uint32_t)4) - 1);
-  __m128i coefficients_low = mm256_castsi256_si128(vector);
+  Eurydice_m128i coefficients_low = mm256_castsi256_si128(vector);
   __m256i coefficients_low0 = mm256_cvtepi16_epi32(coefficients_low);
   __m256i compressed_low = mm256_slli_epi32(4, coefficients_low0, __m256i);
   __m256i compressed_low0 = mm256_add_epi32(compressed_low, field_modulus_halved);
@@ -2306,7 +2312,7 @@ static KRML_MUSTINLINE __m256i compress_ciphertext_coefficient_d1(__m256i vector
       compression_factor);
   __m256i compressed_low2 = mm256_srli_epi32(3, compressed_low1, __m256i);
   __m256i compressed_low3 = mm256_and_si256(compressed_low2, coefficient_bits_mask);
-  __m128i coefficients_high = mm256_extracti128_si256(1, vector, __m128i);
+  Eurydice_m128i coefficients_high = mm256_extracti128_si256(1, vector, Eurydice_m128i);
   __m256i coefficients_high0 = mm256_cvtepi16_epi32(coefficients_high);
   __m256i compressed_high = mm256_slli_epi32(4, coefficients_high0, __m256i);
   __m256i compressed_high0 = mm256_add_epi32(compressed_high, field_modulus_halved);
@@ -2332,7 +2338,7 @@ static KRML_MUSTINLINE __m256i compress_ciphertext_coefficient_f4(__m256i vector
     mm256_set1_epi32(((int32_t)LIBCRUX_ML_KEM_VECTOR_TRAITS_FIELD_MODULUS - 1) / 2);
   __m256i compression_factor = mm256_set1_epi32(10321340);
   __m256i coefficient_bits_mask = mm256_set1_epi32((int32_t)((uint32_t)1 << (uint32_t)5) - 1);
-  __m128i coefficients_low = mm256_castsi256_si128(vector);
+  Eurydice_m128i coefficients_low = mm256_castsi256_si128(vector);
   __m256i coefficients_low0 = mm256_cvtepi16_epi32(coefficients_low);
   __m256i compressed_low = mm256_slli_epi32(5, coefficients_low0, __m256i);
   __m256i compressed_low0 = mm256_add_epi32(compressed_low, field_modulus_halved);
@@ -2342,7 +2348,7 @@ static KRML_MUSTINLINE __m256i compress_ciphertext_coefficient_f4(__m256i vector
       compression_factor);
   __m256i compressed_low2 = mm256_srli_epi32(3, compressed_low1, __m256i);
   __m256i compressed_low3 = mm256_and_si256(compressed_low2, coefficient_bits_mask);
-  __m128i coefficients_high = mm256_extracti128_si256(1, vector, __m128i);
+  Eurydice_m128i coefficients_high = mm256_extracti128_si256(1, vector, Eurydice_m128i);
   __m256i coefficients_high0 = mm256_cvtepi16_epi32(coefficients_high);
   __m256i compressed_high = mm256_slli_epi32(5, coefficients_high0, __m256i);
   __m256i compressed_high0 = mm256_add_epi32(compressed_high, field_modulus_halved);
@@ -2368,7 +2374,7 @@ static KRML_MUSTINLINE __m256i compress_ciphertext_coefficient_ef(__m256i vector
     mm256_set1_epi32(((int32_t)LIBCRUX_ML_KEM_VECTOR_TRAITS_FIELD_MODULUS - 1) / 2);
   __m256i compression_factor = mm256_set1_epi32(10321340);
   __m256i coefficient_bits_mask = mm256_set1_epi32((int32_t)((uint32_t)1 << (uint32_t)10) - 1);
-  __m128i coefficients_low = mm256_castsi256_si128(vector);
+  Eurydice_m128i coefficients_low = mm256_castsi256_si128(vector);
   __m256i coefficients_low0 = mm256_cvtepi16_epi32(coefficients_low);
   __m256i compressed_low = mm256_slli_epi32(10, coefficients_low0, __m256i);
   __m256i compressed_low0 = mm256_add_epi32(compressed_low, field_modulus_halved);
@@ -2378,7 +2384,7 @@ static KRML_MUSTINLINE __m256i compress_ciphertext_coefficient_ef(__m256i vector
       compression_factor);
   __m256i compressed_low2 = mm256_srli_epi32(3, compressed_low1, __m256i);
   __m256i compressed_low3 = mm256_and_si256(compressed_low2, coefficient_bits_mask);
-  __m128i coefficients_high = mm256_extracti128_si256(1, vector, __m128i);
+  Eurydice_m128i coefficients_high = mm256_extracti128_si256(1, vector, Eurydice_m128i);
   __m256i coefficients_high0 = mm256_cvtepi16_epi32(coefficients_high);
   __m256i compressed_high = mm256_slli_epi32(10, coefficients_high0, __m256i);
   __m256i compressed_high0 = mm256_add_epi32(compressed_high, field_modulus_halved);
@@ -2404,7 +2410,7 @@ static KRML_MUSTINLINE __m256i compress_ciphertext_coefficient_c4(__m256i vector
     mm256_set1_epi32(((int32_t)LIBCRUX_ML_KEM_VECTOR_TRAITS_FIELD_MODULUS - 1) / 2);
   __m256i compression_factor = mm256_set1_epi32(10321340);
   __m256i coefficient_bits_mask = mm256_set1_epi32((int32_t)((uint32_t)1 << (uint32_t)11) - 1);
-  __m128i coefficients_low = mm256_castsi256_si128(vector);
+  Eurydice_m128i coefficients_low = mm256_castsi256_si128(vector);
   __m256i coefficients_low0 = mm256_cvtepi16_epi32(coefficients_low);
   __m256i compressed_low = mm256_slli_epi32(11, coefficients_low0, __m256i);
   __m256i compressed_low0 = mm256_add_epi32(compressed_low, field_modulus_halved);
@@ -2414,7 +2420,7 @@ static KRML_MUSTINLINE __m256i compress_ciphertext_coefficient_c4(__m256i vector
       compression_factor);
   __m256i compressed_low2 = mm256_srli_epi32(3, compressed_low1, __m256i);
   __m256i compressed_low3 = mm256_and_si256(compressed_low2, coefficient_bits_mask);
-  __m128i coefficients_high = mm256_extracti128_si256(1, vector, __m128i);
+  Eurydice_m128i coefficients_high = mm256_extracti128_si256(1, vector, Eurydice_m128i);
   __m256i coefficients_high0 = mm256_cvtepi16_epi32(coefficients_high);
   __m256i compressed_high = mm256_slli_epi32(11, coefficients_high0, __m256i);
   __m256i compressed_high0 = mm256_add_epi32(compressed_high, field_modulus_halved);
