@@ -730,6 +730,24 @@ typedef struct {
   size_t capacity; /* the size of the allocation, in number of elements */
 } Eurydice_vec, alloc_vec_Vec;
 
+/* Construct an allocation-free Global vector. The dangling address must be
+ * non-null and aligned even for an empty vector. Rust zero-sized elements have
+ * unbounded capacity. */
+static inline Eurydice_vec Eurydice_vec_empty2(size_t element_size,
+                                               size_t element_alignment) {
+  return (Eurydice_vec){.ptr = (char *)(uintptr_t)element_alignment,
+                        .len = 0,
+                        .capacity = element_size == 0 ? SIZE_MAX : 0};
+}
+
+#define Eurydice_vec_empty(size, alignment, T, _)                              \
+  Eurydice_vec_empty2((size), (alignment))
+#define Eurydice_vec_length(v, T, _) ((v)->len)
+#define Eurydice_vec_capacity(v, element_size, T, _)                           \
+  ((element_size) == 0 ? SIZE_MAX : (v)->capacity)
+#define Eurydice_vec_data_shared(v, T, Ret) ((Ret)((v)->ptr))
+#define Eurydice_vec_data_mut(v, T, Ret) ((Ret)((v)->ptr))
+
 // This is a helper that Eurydice has special knowledge about. Essentially,
 // allocation functions return a result type that has been monomorphized, say,
 // Result_XY; this means we need to do something like:

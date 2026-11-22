@@ -798,6 +798,39 @@ let vec_failed =
     arg_names = [ "v" ];
   }
 
+(** Nonallocating operations on the existing erased vector representation. Layout values for
+    construction come from Rust; accessors do not inspect or copy any element. *)
+let vec_empty =
+  {
+    name = [ "Eurydice" ], "vec_empty";
+    typ = Krml.Helpers.fold_arrow [ TInt SizeT; TInt SizeT ] (mk_vec (TBound 0));
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "element_size"; "element_alignment" ];
+  }
+
+let vec_observer name const result =
+  {
+    name = [ "Eurydice" ], name;
+    typ = Krml.Helpers.fold_arrow [ TBuf (mk_vec (TBound 0), const) ] result;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "v" ];
+  }
+
+let vec_length = vec_observer "vec_length" true (TInt SizeT)
+
+let vec_capacity =
+  {
+    vec_length with
+    name = [ "Eurydice" ], "vec_capacity";
+    typ = Krml.Helpers.fold_arrow [ TBuf (mk_vec (TBound 0), true); TInt SizeT ] (TInt SizeT);
+    arg_names = [ "v"; "element_size" ];
+  }
+
+let vec_data_shared = vec_observer "vec_data_shared" true (TBuf (TBound 0, true))
+let vec_data_mut = vec_observer "vec_data_mut" false (TBuf (TBound 0, false))
+
 (* Compute a layout from a type *)
 let layout =
   {
@@ -1465,6 +1498,11 @@ let builtin_funcs =
     vec_alloc;
     vec_overflows;
     vec_failed;
+    vec_empty;
+    vec_length;
+    vec_capacity;
+    vec_data_shared;
+    vec_data_mut;
     layout;
   ]
   (* Declares the 128-bit operations *)

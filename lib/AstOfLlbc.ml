@@ -219,6 +219,7 @@ module RustNames = struct
     }
 
   let vec = parse_pattern "alloc::vec::Vec<@>"
+  let vec_global = parse_pattern "alloc::vec::Vec<@, alloc::alloc::Global>"
   let range = parse_pattern "core::ops::range::Range<@>"
   let option = parse_pattern "core::option::Option<@>"
   let assert_failed = parse_pattern "core::panicking::assert_failed"
@@ -336,7 +337,12 @@ module RustNames = struct
   let into_i64 = parse_pattern "core::convert::Into<@U, i64>::into"
   let into_i128 = parse_pattern "core::convert::Into<@U, i128>::into"
   let into = parse_pattern "core::convert::Into<@U, @T>::into"
-  let is_vec env = match_pattern_with_type_decl_id env.name_ctx config (mk_empty_maps ()) vec
+
+  let is_vec env id builtin generics =
+    match_pattern_with_type_decl_id env.name_ctx config (mk_empty_maps ()) vec id builtin generics
+    || match_pattern_with_type_decl_id env.name_ctx config (mk_empty_maps ()) vec_global id builtin
+         generics
+
   let is_range env = match_pattern_with_type_decl_id env.name_ctx config (mk_empty_maps ()) range
   let is_option env = match_pattern_with_type_decl_id env.name_ctx config (mk_empty_maps ()) option
 
@@ -866,7 +872,7 @@ and typ_of_ty (env : env) (ty : Charon.Types.ty) : K.typ =
         | _ -> generics
       in
       begin match generics.types with
-      | [ t ] -> Builtin.mk_vec (typ_of_ty env t)
+      | [ t ] | [ t; _ ] -> Builtin.mk_vec (typ_of_ty env t)
       | _ -> failwith "Expected one element type for Vec"
       end
   | TAdt ({ builtin = Some TTuple; _ } as tref) ->
@@ -4438,12 +4444,175 @@ let slice_constructor_definition env (decl : C.fun_decl) =
       fail "Unsupported standard slice constructor signature: %s"
         (string_of_name env decl.item_meta.name)
 
+(** Recognize only Global-vector operations whose representation is already owned by Eurydice. Do
+    not substitute methods on custom allocators or unrelated identically named methods. *)
+let vector_operation env (decl : C.fun_decl) =
+  let name =
+    match List.rev decl.item_meta.name with
+    | C.PeInstantiated _ :: rest -> List.rev rest
+    | _ -> decl.item_meta.name
+  in
+  let matches pattern =
+    Charon.NameMatcher.match_name env.name_ctx RustNames.config
+      (Charon.NameMatcher.parse_pattern pattern)
+      name
+  in
+  let inherent =
+    List.find_map
+      (fun operation ->
+        if
+          (matches ("alloc::vec::{alloc::vec::Vec<@T, alloc::alloc::Global>}::" ^ operation)
+          || matches ("alloc::vec::{alloc::vec::Vec<@T>}::" ^ operation))
+          && (operation <> "new" || decl.generics.types = [])
+        then
+          Some operation
+        else
+          None)
+      [ "new"; "len"; "capacity"; "is_empty"; "as_ptr"; "as_mut_ptr"; "as_slice"; "as_mut_slice" ]
+  in
+  match inherent with
+  | Some _ -> inherent
+  | None ->
+      if
+        matches
+          "alloc::vec::{core::ops::deref::Deref<alloc::vec::Vec<@T, alloc::alloc::Global>>}::deref"
+        || matches "alloc::vec::{core::ops::deref::Deref<alloc::vec::Vec<@T>>}::deref"
+      then
+        Some "as_slice"
+      else if
+        matches
+          "alloc::vec::{core::ops::deref::DerefMut<alloc::vec::Vec<@T, \
+           alloc::alloc::Global>>}::deref_mut"
+        || matches "alloc::vec::{core::ops::deref::DerefMut<alloc::vec::Vec<@T>>}::deref_mut"
+      then
+        Some "as_mut_slice"
+      else
+        None
+
+(** Emit nonallocating vector methods using the existing runtime representation. Constructors
+    require monomorphic Rust layout information; observers work for polymorphic elements too.
+    Missing or target-dependent constructor layouts are rejected rather than guessed from C. *)
+let vector_definition env (decl : C.fun_decl) operation =
+  let open K in
+  let env = { env with generic_params = decl.generics } in
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  let element =
+    match output, inputs with
+    | TApp (lid, [ t ]), [ TUnit ] when lid = Builtin.vec -> t
+    | _, [ TBuf (TApp (lid, [ t ]), _) ] when lid = Builtin.vec -> t
+    | _ -> failwith "Unsupported vector observer signature"
+  in
+  let app builtin arguments =
+    let callee = Builtin.expr_of_builtin_t builtin [ element ] in
+    let result, _ = Krml.Helpers.flatten_arrow callee.typ in
+    with_type result (EApp (callee, arguments))
+  in
+  let receiver = with_type (List.hd inputs) (EBound 0) in
+  let body =
+    match operation with
+    | "new" ->
+        if scheme.n <> 0 || scheme.n_cgs <> 0 then
+          failwith "Vector construction requires monomorphic Rust layout";
+        let rust_element =
+          match decl.signature.output with
+          | C.TAdt tref ->
+              let generics = Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref in
+              List.hd generics.types
+          | _ -> failwith "Expected vector return type"
+        in
+        let layout_value size =
+          match size.C.chosen with
+          | Some (C.SizeExprConstant { kind = C.CInteger value; _ }) ->
+              Some (expression_of_integer_value value)
+          | _ -> None
+        in
+        let rec query builtin choose rust_type =
+          let c_query () =
+            with_type (TInt SizeT)
+              (EApp
+                 ( Builtin.expr_of_builtin_t builtin [ typ_of_ty env rust_type ],
+                   [ Krml.Helpers.eunit ] ))
+          in
+          match rust_type with
+          | C.TAdt { builtin = Some (C.TTuple | C.TBox); _ } -> c_query ()
+          | C.TAdt { id; _ } ->
+              let layouts = (env.get_nth_type id).layout in
+              let values = List.map (fun (_, layout) -> layout_value (choose layout)) layouts in
+              begin match values with
+              | Some value :: rest when List.for_all (( = ) (Some value)) rest -> value
+              | _ -> failwith "Missing or target-dependent Rust vector element layout"
+              end
+          | C.TArray (item, length, _) ->
+              let item_layout = query builtin choose item in
+              if builtin.Builtin.name = Builtin.alignof.name then
+                item_layout
+              else
+                with_type (TInt SizeT)
+                  (EApp
+                     ( Krml.Helpers.mk_op Mult (TInt SizeT),
+                       [ item_layout; expression_of_const_generic env length ] ))
+          | C.TPattern (ty, _) -> query builtin choose ty
+          | _ -> c_query ()
+        in
+        app Builtin.vec_empty
+          [
+            query Builtin.sizeof (fun layout -> layout.C.size) rust_element;
+            query Builtin.alignof (fun layout -> layout.C.align) rust_element;
+          ]
+    | "len" -> app Builtin.vec_length [ receiver ]
+    | "capacity" ->
+        let size =
+          with_type (TInt SizeT)
+            (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
+        in
+        app Builtin.vec_capacity [ receiver; size ]
+    | "is_empty" ->
+        with_type TBool
+          (EApp
+             ( Krml.Helpers.mk_op Eq (TInt SizeT),
+               [ app Builtin.vec_length [ receiver ]; Krml.Helpers.zero_usize ] ))
+    | "as_ptr" ->
+        app
+          (if !Options.no_const then
+             Builtin.vec_data_mut
+           else
+             Builtin.vec_data_shared)
+          [ receiver ]
+    | "as_mut_ptr" -> app Builtin.vec_data_mut [ receiver ]
+    | "as_slice" | "as_mut_slice" ->
+        let pointer =
+          app
+            (if operation = "as_slice" && not !Options.no_const then
+               Builtin.vec_data_shared
+             else
+               Builtin.vec_data_mut)
+            [ receiver ]
+        in
+        with_type output
+          (EFlat [ Some "ptr", pointer; Some "meta", app Builtin.vec_length [ receiver ] ])
+    | _ -> assert false
+  in
+  DFunction
+    ( None,
+      flags_of_meta decl.item_meta,
+      scheme.n_cgs,
+      scheme.n,
+      output,
+      lid_of_name env decl.item_meta.name,
+      List.map (Krml.Helpers.fresh_binder "v") inputs,
+      body )
+
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
   | IdType id when RustNames.is_m128i env id -> None
   | IdFun id when is_assert_failed env (env.get_nth_function id).item_meta.name -> None
   | IdFun id when is_slice_constructor (env.get_nth_function id) ->
       Some (slice_constructor_definition env (env.get_nth_function id))
+  | IdFun id when Option.is_some (vector_operation env (env.get_nth_function id)) ->
+      let decl = env.get_nth_function id in
+      let operation = Option.get (vector_operation env decl) in
+      Some (vector_definition env decl operation)
   | IdType id
     when match (env.get_nth_type id).src with
          | BuiltinType _ -> true
