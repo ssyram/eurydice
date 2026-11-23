@@ -5875,13 +5875,16 @@ let box_pointer_conversion env (decl : C.fun_decl) =
              (Charon.NameMatcher.mk_empty_maps ())
              (Charon.NameMatcher.parse_pattern "core::ptr::non_null::NonNull<@>")
              reference.id reference.builtin reference.generics ->
-        let args = Charon.Substitute.type_decl_ref_generics env.crate.type_decls reference in
-        begin match (env.get_nth_type reference.id).kind with
+        let declaration = env.get_nth_type reference.id in
+        begin match declaration.kind with
         | C.Struct [ field ] ->
             let ty =
-              C.tsubst
-                (List.map (fun (c : C.constant_expr) -> c.kind) args.const_generics)
-                args.types field.field_ty
+              match
+                Charon.Substitute.type_decl_get_instantiated_field_types declaration None
+                  reference.generics
+              with
+              | [ ty ] -> ty
+              | _ -> failwith "NonNull ownership conversion requires a single instantiated field"
             in
             let rec raw_pointer = function
               | C.TRawPtr _ -> true
