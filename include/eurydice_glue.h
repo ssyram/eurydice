@@ -801,15 +801,12 @@ static inline Eurydice_vec Eurydice_vec_with_capacity2(size_t capacity,
 #define Eurydice_vec_with_capacity(capacity, size, alignment, stride, T, _)    \
   Eurydice_vec_with_capacity2((capacity), (size), (alignment), (stride))
 
-/* Allocate one uninitialized object. Reject changed nonzero object layouts;
+/* Allocate one translated, uninitialized C object, not Rust's pre-lowering
+ * byte extent: tagged C enums may need more storage than Rust niche layouts.
  * OOM, overflow and unsupported alignments use the checked allocation path.
  * Zero-sized Rust objects need no allocation even if C uses a dummy field. */
 static inline void *Eurydice_box_uninit2(size_t size, size_t alignment,
                                          size_t stride) {
-  if (size != 0 && size != stride) {
-    KRML_HOST_EPRINTF("unsupported uninitialized Box layout\n");
-    KRML_HOST_EXIT(255);
-  }
   return Eurydice_vec_with_capacity2(1, size, alignment, stride).ptr;
 }
 
