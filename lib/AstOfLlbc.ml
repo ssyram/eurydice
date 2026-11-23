@@ -634,6 +634,23 @@ let is_assert_failed (env : env) (name : C.name) =
   Charon.NameMatcher.match_name env.name_ctx RustNames.config RustNames.assert_failed
     (pure_c_name name)
 
+(** Match a callable's own name even when Charon hides its source trait. Optional matching via that
+    trait requires its declaration; retain it unchanged whenever the metadata is present. Missing
+    callees and other malformed references still use the normal error path. *)
+let match_fn_ptr (env : env) pattern (pointer : C.fn_ptr) =
+  let config =
+    match pointer.kind with
+    | C.Fun id ->
+        begin match (env.get_nth_function id).src with
+        | C.TraitImplFun (_, trait_ref, _, _)
+          when not (C.TraitDeclId.Map.mem trait_ref.id env.crate.trait_decls) ->
+            { RustNames.config with match_with_trait_decl_refs = false }
+        | _ -> RustNames.config
+        end
+    | _ -> RustNames.config
+  in
+  Charon.NameMatcher.match_fn_ptr env.name_ctx config pattern pointer
+
 (* get the trait_refs from mono. charon name, used in lookup_fun *)
 let trait_refs_c_name (name : C.name) : C.poly_trait_ref list =
   let _pre, last = Krml.KList.split_at_last name in
@@ -1048,8 +1065,7 @@ and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
         || declaration.generics.const_generics <> []
         || declaration.generics.trait_clauses <> []
         || List.exists
-             (fun (pattern, _) ->
-               Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config pattern pointer)
+             (fun (pattern, _) -> match_fn_ptr env pattern pointer)
              (RustNames.known_builtins !Options.no_const)
       then
         failwith "Constant function pointers require a closed native function signature";
@@ -2217,7 +2233,7 @@ let lookup_fun (env : env) depth (fn_ptr : C.fn_ptr) :
   let matches (p : Charon.NameMatcher.pattern) =
     L.log "Calls" "%smatching against pattern: %s" depth
       (Charon.NameMatcher.pattern_to_string { Charon.NameMatcher.tgt = TkPattern } p);
-    let ret = Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config p fn_ptr in
+    let ret = match_fn_ptr env p fn_ptr in
     L.log "Calls" "%smatch result: %b" depth ret;
     ret
   in
@@ -4430,23 +4446,23 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
          been evaluated by preceding LLBC statements; retain the same abort as a Panic node. *)
       with_any (K.EAbort (None, Some "assertion failed"))
   | Call ({ func = FnOpRegular fn_ptr; args; dest; _ }, _)
-    when Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config RustNames.from_u16 fn_ptr
-         || Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config RustNames.from_u32 fn_ptr
-         || Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config RustNames.from_u64 fn_ptr
-         || Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config RustNames.from_i16 fn_ptr
-         || Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config RustNames.from_i32 fn_ptr
-         || Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config RustNames.from_i64 fn_ptr
-         || Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config RustNames.into_u16 fn_ptr
-         || Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config RustNames.into_u32 fn_ptr
-         || Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config RustNames.into_u64 fn_ptr
-         || Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config RustNames.into_i16 fn_ptr
-         || Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config RustNames.into_i32 fn_ptr
-         || Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config RustNames.into_i64 fn_ptr
+    when match_fn_ptr env RustNames.from_u16 fn_ptr
+         || match_fn_ptr env RustNames.from_u32 fn_ptr
+         || match_fn_ptr env RustNames.from_u64 fn_ptr
+         || match_fn_ptr env RustNames.from_i16 fn_ptr
+         || match_fn_ptr env RustNames.from_i32 fn_ptr
+         || match_fn_ptr env RustNames.from_i64 fn_ptr
+         || match_fn_ptr env RustNames.into_u16 fn_ptr
+         || match_fn_ptr env RustNames.into_u32 fn_ptr
+         || match_fn_ptr env RustNames.into_u64 fn_ptr
+         || match_fn_ptr env RustNames.into_i16 fn_ptr
+         || match_fn_ptr env RustNames.into_i32 fn_ptr
+         || match_fn_ptr env RustNames.into_i64 fn_ptr
          || false ->
       (* TODO: this can now be properly represented in the AST, this should go
          away! there is *one* case in Kyber that is not caught by
          Cleanup2.remove_trivial_into, and we need to figure out why. *)
-      let matches p = Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config p fn_ptr in
+      let matches p = match_fn_ptr env p fn_ptr in
       let w : Krml.Constant.width =
         if matches RustNames.from_u16 || matches RustNames.into_u16 then
           UInt16
