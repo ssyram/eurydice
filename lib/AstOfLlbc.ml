@@ -927,6 +927,8 @@ and typ_of_ty (env : env) (ty : Charon.Types.ty) : K.typ =
   | TAdt { builtin = Some TStr; _ } -> Builtin.deref_str_t
   | TTraitType _ -> failwith ("TODO: TraitTypes " ^ Charon.Print.ty_to_string env.format_env ty)
   | TFnPtr fn_sig ->
+      if fn_sig.binder_value.is_variadic then
+        failwith "Variadic function pointers are not supported; use direct external C calls";
       let { C.inputs = ts; output = t; _ } = fn_sig.binder_value in
       let typs = List.map (typ_of_ty env) ts in
       let typs =
@@ -5918,7 +5920,17 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
                   let { K.n_cgs; n }, t = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
                   let flags =
                     match body with
-                    | ExternBody symbol -> [ Krml.Common.CLinkName symbol ]
+                    | ExternBody symbol ->
+                        if signature.is_variadic then begin
+                          if
+                            signature.abi <> C.AbiC || signature.inputs = [] || n_cgs <> 0 || n <> 0
+                          then
+                            failwith
+                              "Variadic externals require a concrete C ABI and fixed arguments";
+                          [ Krml.Common.CLinkName symbol; Krml.Common.CVariadic ]
+                        end
+                        else
+                          [ Krml.Common.CLinkName symbol ]
                     | _ -> []
                   in
                   Some (K.DExternal (None, flags, n_cgs, n, name, t, []))
