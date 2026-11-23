@@ -221,3 +221,9 @@
 --include=alloc::string::_::spec_to_string
 --include=alloc::vec::_::from
 --include=alloc::string::_::from
+--include=alloc::ffi::c_str::_::new
+--include=alloc::ffi::c_str::_::spec_new_impl
+--include=alloc::ffi::c_str::_::_from_vec_unchecked
+--include=core::slice::memchr
+--include=alloc::vec::_::extend
+--include=alloc::vec::spec_extend
