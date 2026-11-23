@@ -2702,6 +2702,12 @@ let global_needs_writable_storage env (global : C.global_decl) =
   | Static (is_mut, _, _) -> is_mut || contains_cell [] global.ty
   | NamedConst | AnonConst | VTableGlobal -> false
 
+(* Preserve Charon's native TLS marker on definitions and opaque declarations. *)
+let thread_local_flags (global : C.global_decl) =
+  match global.global_kind with
+  | Static (_, _, true) -> [ Krml.Common.ThreadLocal ]
+  | _ -> []
+
 let ty_of_operand = function
   | C.Copy p | Move p -> p.ty
   | Constant c -> c.ty
@@ -6738,7 +6744,7 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
       let global = env.get_nth_global id in
       let body = expression_of_typed_constant env global.value in
       let flags =
-        [ Krml.Common.Private ]
+        thread_local_flags global @ [ Krml.Common.Private ]
         @ (if global_needs_writable_storage env global then
              []
            else
@@ -6759,10 +6765,11 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
         (Charon.Print.global_decl_to_string env.format_env "  " "  " def);
       let ty = typ_of_ty env ty in
       let flags =
-        (if global_needs_writable_storage env global then
-           []
-         else
-           [ Krml.Common.Const "" ])
+        thread_local_flags global
+        @ (if global_needs_writable_storage env global then
+             []
+           else
+             [ Krml.Common.Const "" ])
         @
         match global.global_kind with
         | NamedConst | AnonConst ->
@@ -6793,7 +6800,8 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
                 expression_of_block env ret_var.index body.body)
           in
           Some (K.DGlobal (flags, lid_of_name env name, 0, ty, body))
-      | _ -> Some (K.DExternal (None, [], 0, 0, lid_of_name env name, ty, []))
+      | _ ->
+          Some (K.DExternal (None, thread_local_flags global, 0, 0, lid_of_name env name, ty, []))
       end
   | IdTraitDecl _ | IdTraitImpl _ -> None
 
