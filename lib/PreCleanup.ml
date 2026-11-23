@@ -467,9 +467,27 @@ let expand_mono_str_index =
 
 let precleanup files =
   (* Match the existing glue representation of opaque TryFromSliceError. *)
+  let byte_encoded_error = function
+    | TQualified lid -> lid = ([ "core"; "array" ], "TryFromSliceError")
+    | _ -> false
+  in
   let files =
     object
       inherit [_] map as super
+
+      (* Erase unit-only construction and projections together with the nominal type. Evaluate
+         their operands once, in order, even if constructing or projecting the ZST has no data. *)
+      method! visit_expr env e =
+        match e.node with
+        | EFlat fields
+          when byte_encoded_error e.typ && List.for_all (fun (_, e) -> e.typ = TUnit) fields ->
+            let effects =
+              List.map (fun (_, e) -> H.with_unit (EIgnore (super#visit_expr env e))) fields
+            in
+            with_type (TInt UInt8) (ESequence (effects @ [ H.zero UInt8 ]))
+        | EField (value, _) when byte_encoded_error value.typ && e.typ = TUnit ->
+            H.with_unit (ESequence [ H.with_unit (EIgnore (super#visit_expr env value)); H.eunit ])
+        | _ -> super#visit_expr env e
 
       method! visit_TQualified env lid =
         if lid = ([ "core"; "array" ], "TryFromSliceError") then
