@@ -4526,6 +4526,8 @@ let vector_operation env (decl : C.fun_decl) =
         "as_mut_slice";
         "set_len";
         "pop";
+        "clear";
+        "truncate";
       ]
   in
   match inherent with
@@ -4632,6 +4634,48 @@ let vector_definition env (decl : C.fun_decl) operation =
             (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
         in
         app Builtin.vec_set_length [ receiver; with_type (TInt SizeT) (EBound 0); size ]
+    | "clear" | "truncate" ->
+        let rust_element =
+          match decl.signature.inputs with
+          | C.TRef (_, C.TAdt tref, _) :: _ ->
+              let generics = Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref in
+              List.hd generics.types
+          | _ -> failwith "Expected a mutable vector receiver"
+        in
+        (* Do not exploit the general Drop omission to discard owned elements. Only types whose
+           lack of destruction is known structurally can use this non-dropping implementation. *)
+        let rec dropless = function
+          | C.TScalar _ | C.TRef _ | C.TRawPtr _ | C.TFnPtr _ | C.TFnDef _ | C.TNever -> true
+          | C.TArray (element, _, _) | C.TPattern (element, _) -> dropless element
+          | C.TAdt ({ builtin = Some C.TTuple; _ } as tref) ->
+              let generics = Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref in
+              List.for_all dropless generics.types
+          | _ -> false
+        in
+        if not (dropless rust_element) then
+          failwith "Vector shrinking requires structurally dropless element types";
+        let size =
+          with_type (TInt SizeT)
+            (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
+        in
+        let length =
+          if operation = "clear" then
+            Krml.Helpers.zero_usize
+          else
+            with_type (TInt SizeT) (EBound 0)
+        in
+        let update = app Builtin.vec_set_length [ receiver; length; size ] in
+        if operation = "clear" then
+          update
+        else
+          with_type TUnit
+            (EIfThenElse
+               ( with_type TBool
+                   (EApp
+                      ( Krml.Helpers.mk_op Lt (TInt SizeT),
+                        [ length; app Builtin.vec_length [ receiver ] ] )),
+                 update,
+                 Krml.Helpers.eunit ))
     | "pop" ->
         if scheme.n <> 0 || scheme.n_cgs <> 0 then
           failwith "Vector pop requires monomorphic element types";
