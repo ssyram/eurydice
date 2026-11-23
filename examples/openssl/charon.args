@@ -422,3 +422,8 @@
 --include=std::process::abort
 --include=std::sys::stdio::unix::panic_output
 --include=alloc::alloc::_::deallocate
+--start-from=openssl
+--start-from={impl core::ops::drop::Drop for core::io::error::Custom}::drop
+--start-from={impl core::marker::Copy for core::io::error::ErrorKind}
+--include=core::io::error::_::drop
+--include=core::marker::Copy
