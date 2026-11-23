@@ -4522,6 +4522,9 @@ let vector_operation env (decl : C.fun_decl) =
         "with_capacity_in";
         "push";
         "reserve";
+        "reserve_exact";
+        "append_elements";
+        "into_boxed_slice";
         "extend_from_slice";
         "resize";
         "len";
@@ -4539,6 +4542,8 @@ let vector_operation env (decl : C.fun_decl) =
   in
   if matches "alloc::vec::from_elem" then
     Some "from_elem"
+  else if matches "alloc::slice::{[@T]}::into_vec" then
+    Some "from_boxed_slice"
   else
     match
       inherent
@@ -4576,6 +4581,10 @@ let vector_definition env (decl : C.fun_decl) operation =
     | TApp (lid, [ t ]), [ TInt SizeT ] when lid = Builtin.vec -> t
     | TApp (lid, [ t ]), [ TInt SizeT; _ ] when lid = Builtin.vec -> t
     | TApp (lid, [ t ]), [ value; TInt SizeT ] when lid = Builtin.vec && value = t -> t
+    | TApp (lid, [ t ]), [ TApp (slice, [ item; TInt SizeT ]) ]
+      when lid = Builtin.vec && is_dst_ref slice && item = t -> t
+    | TApp (slice, [ item; TInt SizeT ]), [ TApp (lid, [ t ]) ]
+      when lid = Builtin.vec && is_dst_ref slice && item = t -> t
     | _, [ TBuf (TApp (lid, [ t ]), _) ] when lid = Builtin.vec -> t
     | TUnit, [ TBuf (TApp (lid, [ t ]), false); TInt SizeT ] when lid = Builtin.vec -> t
     | TUnit, [ TBuf (TApp (lid, [ t ]), false); value ] when lid = Builtin.vec && value = t -> t
@@ -4598,6 +4607,10 @@ let vector_definition env (decl : C.fun_decl) operation =
     | "with_capacity_in"
     | "push"
     | "reserve"
+    | "reserve_exact"
+    | "append_elements"
+    | "into_boxed_slice"
+    | "from_boxed_slice"
     | "extend_from_slice"
     | "resize"
     | "from_elem" ->
@@ -4605,12 +4618,24 @@ let vector_definition env (decl : C.fun_decl) operation =
           failwith "Vector construction requires monomorphic Rust layout";
         let rust_element =
           let vector_type =
-            if List.mem operation [ "push"; "reserve"; "extend_from_slice"; "resize" ] then
+            if
+              List.mem operation
+                [
+                  "push";
+                  "reserve";
+                  "reserve_exact";
+                  "append_elements";
+                  "extend_from_slice";
+                  "resize";
+                ]
+            then
               match
                 decl.signature.inputs
               with
               | C.TRef (_, ty, _) :: _ -> ty
               | _ -> failwith "Expected mutable vector receiver"
+            else if operation = "into_boxed_slice" then
+              List.hd decl.signature.inputs
             else
               decl.signature.output
           in
@@ -4722,7 +4747,17 @@ let vector_definition env (decl : C.fun_decl) operation =
             app builtin [ receiver; source; size; alignment; stride ]
           end
         end
-        else if List.mem operation [ "push"; "reserve" ] then begin
+        else if
+          List.mem operation
+            [
+              "push";
+              "reserve";
+              "reserve_exact";
+              "append_elements";
+              "into_boxed_slice";
+              "from_boxed_slice";
+            ]
+        then begin
           let rec unsupported_scalar_layout = function
             | C.TFnDef _ | C.TScalar (C.TInteger (C.Signed I128 | C.Unsigned U128)) -> true
             | C.TArray (item, _, _) | C.TPattern (item, _) -> unsupported_scalar_layout item
@@ -4760,13 +4795,32 @@ let vector_definition env (decl : C.fun_decl) operation =
                 end
             | _ -> false
           in
-          if operation = "reserve" then
-            let stride =
-              with_type (TInt SizeT)
-                (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
-            in
-            app Builtin.vec_reserve
+          let stride =
+            with_type (TInt SizeT)
+              (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
+          in
+          if List.mem operation [ "reserve"; "reserve_exact" ] then
+            app
+              (if operation = "reserve" then
+                 Builtin.vec_reserve
+               else
+                 Builtin.vec_reserve_exact)
               [ receiver; with_type (TInt SizeT) (EBound 0); size; alignment; stride ]
+          else if operation = "append_elements" then
+            let source = with_type (List.nth inputs 1) (EBound 0) in
+            let builtin =
+              match source.typ with
+              | TApp (lid, _) when lid = Builtin.dst_ref_shared -> Builtin.vec_extend_copy_shared
+              | _ -> Builtin.vec_extend_copy_mut
+            in
+            app builtin [ receiver; source; size; alignment; stride ]
+          else if operation = "from_boxed_slice" then
+            app Builtin.vec_from_boxed_slice [ receiver; size ]
+          else if operation = "into_boxed_slice" then
+            let data = app Builtin.vec_into_boxed_data [ receiver; size; alignment; stride ] in
+            let borrowed = with_type (TBuf (receiver.typ, true)) (EAddrOf receiver) in
+            let length = app Builtin.vec_length [ borrowed ] in
+            with_type output (EFlat [ Some "ptr", data; Some "meta", length ])
           else if zero rust_element then
             app Builtin.vec_push_zst [ receiver ]
           else

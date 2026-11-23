@@ -901,6 +901,35 @@ let vec_reserve =
     arg_names = [ "vector"; "additional"; "element_size"; "element_alignment"; "storage_size" ];
   }
 
+(** Exact reservation retains the same checks and movement but requests only len + additional. *)
+let vec_reserve_exact = { vec_reserve with name = [ "Eurydice" ], "vec_reserve_exact" }
+
+(** Consume Global vector storage and return the data part of an owned boxed slice. Length is
+    retained separately by the translation; no element is cloned or dropped. *)
+let vec_into_boxed_data =
+  {
+    name = [ "Eurydice" ], "vec_into_boxed_data";
+    typ =
+      Krml.Helpers.fold_arrow
+        [ mk_vec (TBound 0); TInt SizeT; TInt SizeT; TInt SizeT ]
+        (TBuf (TBound 0, false));
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "vector"; "element_size"; "element_alignment"; "storage_size" ];
+  }
+
+(** Consume a Global boxed slice without copying its elements. Its initialized length becomes vector
+    length and capacity, except Rust zero-sized elements have unbounded capacity. *)
+let vec_from_boxed_slice =
+  {
+    name = [ "Eurydice" ], "vec_from_boxed_slice";
+    typ =
+      Krml.Helpers.fold_arrow [ mk_slice ~const:false (TBound 0); TInt SizeT ] (mk_vec (TBound 0));
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "source"; "element_size" ];
+  }
+
 (** Repeat only structurally Copy values. Owned/custom Clone values require their real clone and
     drop behavior; the translator must reject them instead of calling these byte-copy helpers. *)
 let vec_resize_copy =
@@ -1665,6 +1694,9 @@ let builtin_funcs =
     vec_extend_copy_shared;
     vec_extend_copy_mut;
     vec_reserve;
+    vec_reserve_exact;
+    vec_into_boxed_data;
+    vec_from_boxed_slice;
     vec_resize_copy;
     vec_resize_zst;
     vec_from_elem_copy;

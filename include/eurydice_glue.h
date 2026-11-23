@@ -838,6 +838,67 @@ static inline void Eurydice_vec_reserve2(Eurydice_vec *vector,
 #define Eurydice_vec_reserve(vector, additional, size, align, stride, T, _)    \
   Eurydice_vec_reserve2((vector), (additional), (size), (align), (stride))
 
+/* Exact reservation uses the required length rather than amortized growth. */
+static inline void Eurydice_vec_reserve_exact2(Eurydice_vec *vector,
+                                               size_t additional,
+                                               size_t element_size,
+                                               size_t element_alignment,
+                                               size_t storage_size) {
+  if (additional > SIZE_MAX - vector->len) {
+    KRML_HOST_EPRINTF("Vec length overflow\n");
+    KRML_HOST_EXIT(255);
+  }
+  size_t required = vector->len + additional;
+  if (element_size == 0 || required <= vector->capacity)
+    return;
+  Eurydice_vec grown = Eurydice_vec_with_capacity2(
+      required, element_size, element_alignment, storage_size);
+  if (vector->len != 0)
+    memcpy(grown.ptr, vector->ptr, vector->len * storage_size);
+  if (vector->capacity != 0)
+    EURYDICE_FREE(vector->ptr);
+  grown.len = vector->len;
+  *vector = grown;
+}
+
+#define Eurydice_vec_reserve_exact(vector, additional, size, align, stride, T, \
+                                   _)                                          \
+  Eurydice_vec_reserve_exact2((vector), (additional), (size), (align), (stride))
+
+/* Discard unused capacity while moving elements, not cloning or dropping them.
+ * Empty non-ZST vectors release their allocation before becoming empty boxes.
+ */
+static inline void *Eurydice_vec_into_boxed_data2(Eurydice_vec vector,
+                                                  size_t size, size_t alignment,
+                                                  size_t stride) {
+  if (size == 0)
+    return (void *)(uintptr_t)alignment;
+  if (vector.len == vector.capacity)
+    return vector.ptr;
+  Eurydice_vec boxed =
+      Eurydice_vec_with_capacity2(vector.len, size, alignment, stride);
+  if (vector.len != 0)
+    memcpy(boxed.ptr, vector.ptr, vector.len * stride);
+  if (vector.capacity != 0)
+    EURYDICE_FREE(vector.ptr);
+  return boxed.ptr;
+}
+
+#define Eurydice_vec_into_boxed_data(vector, size, align, stride, T, Ret)      \
+  ((Ret)Eurydice_vec_into_boxed_data2((vector), (size), (align), (stride)))
+
+/* Recover a Global boxed slice allocation without copying or cloning elements;
+ * its initialized length is its allocation capacity, except for ZST storage. */
+static inline Eurydice_vec
+Eurydice_vec_from_boxed_parts2(void *pointer, size_t length, size_t size) {
+  return (Eurydice_vec){.ptr = (char *)pointer,
+                        .len = length,
+                        .capacity = size == 0 ? SIZE_MAX : length};
+}
+
+#define Eurydice_vec_from_boxed_slice(source, size, T, Ret)                    \
+  Eurydice_vec_from_boxed_parts2((source).ptr, (source).meta, (size))
+
 /* Push moves one evaluated value after reserving a spare slot. */
 static inline void Eurydice_vec_push2(Eurydice_vec *vector, const void *value,
                                       size_t element_size,
@@ -868,9 +929,10 @@ static inline void Eurydice_vec_push_zst2(Eurydice_vec *vector) {
   } while (0)
 #define Eurydice_vec_push_zst(vector, T, _) Eurydice_vec_push_zst2((vector))
 
-/* Extend only structurally Copy slices; safe Rust guarantees source does not
- * alias this mutable vector. Check lengths before allocation or pointer math.
- * Growth moves the initialized prefix and never runs element destructors. */
+/* Append bytes under either a proven Copy-clone or an unsafe raw-move contract.
+ * Source must remain valid and not overlap destination after growth. Check
+ * lengths before allocation or pointer math; never run destructors for moved
+ * elements. */
 static inline void Eurydice_vec_extend_copy2(Eurydice_vec *vector,
                                              const void *source, size_t count,
                                              size_t element_size,
