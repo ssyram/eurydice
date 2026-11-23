@@ -4881,10 +4881,42 @@ let atomic_load_definition env (decl : C.fun_decl) =
           body )
   | _ -> failwith "Unsupported atomic load scalar representation or target alignment"
 
+(** Identify standard panic entry points that may survive Charon's reconstruction pass. This does
+    not classify arbitrary diverging functions as panics or replace the program's panic handler. *)
+let is_panic_entry env (decl : C.fun_decl) =
+  match decl.item_meta.lang_item with
+  | Some
+      ( RustcLangItemPanic
+      | RustcLangItemPanicFmt
+      | RustcLangItemPanicDisplay
+      | RustcLangItemPanicNounwind ) -> true
+  | _ ->
+      Charon.NameMatcher.match_name env.name_ctx RustNames.config
+        (Charon.NameMatcher.parse_pattern "core::panicking::panic_nounwind_fmt")
+        (pure_c_name decl.item_meta.name)
+
+(** Retain a callable definition for a standard panic entry using the same terminating policy as
+    LLBC Panic statements. Arguments are evaluated by callers, including argument side effects; Rust
+    unwinding, custom formatting and backtraces are not provided by this backend policy. *)
+let panic_entry_definition env (decl : C.fun_decl) =
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  K.DFunction
+    ( None,
+      flags_of_meta decl.item_meta,
+      scheme.n_cgs,
+      scheme.n,
+      output,
+      lid_of_name env decl.item_meta.name,
+      List.map (Krml.Helpers.fresh_binder "argument") inputs,
+      K.with_type output (K.EAbort (None, Some "panic!")) )
+
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
   | IdType id when RustNames.is_m128i env id -> None
   | IdFun id when is_assert_failed env (env.get_nth_function id).item_meta.name -> None
+  | IdFun id when is_panic_entry env (env.get_nth_function id) ->
+      Some (panic_entry_definition env (env.get_nth_function id))
   | IdFun id when is_slice_constructor (env.get_nth_function id) ->
       Some (slice_constructor_definition env (env.get_nth_function id))
   | IdFun id when Option.is_some (vector_operation env (env.get_nth_function id)) ->
