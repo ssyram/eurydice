@@ -234,3 +234,5 @@
 --include=core::sync::atomic::private
 --include=core::cell::UnsafeCell
 --include=core::num::_::wrapping_sub
+--include=core::sync::atomic::_::store
+--include=core::sync::atomic::atomic_store

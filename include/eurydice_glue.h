@@ -58,6 +58,24 @@ static inline int32_t Eurydice_sse2_movemask_epi8(Eurydice_m128i value) {
   __atomic_load_n((const volatile __typeof__(*(source)) *)(source),            \
                   __ATOMIC_SEQ_CST)
 
+/* Atomic stores preserve Rust memory ordering, not just scalar assignment.
+ * A volatile pointer store qualifies the pointer object, not its pointee. */
+#define Eurydice_atomic_store_relaxed(destination, value, T, _)                \
+  __atomic_store_n((destination), (value), __ATOMIC_RELAXED)
+#define Eurydice_atomic_store_release(destination, value, T, _)                \
+  __atomic_store_n((destination), (value), __ATOMIC_RELEASE)
+#define Eurydice_atomic_store_seqcst(destination, value, T, _)                 \
+  __atomic_store_n((destination), (value), __ATOMIC_SEQ_CST)
+#define Eurydice_atomic_store_relaxed_volatile(destination, value, T, _)       \
+  __atomic_store_n((volatile __typeof__(*(destination)) *)(destination),       \
+                   (value), __ATOMIC_RELAXED)
+#define Eurydice_atomic_store_release_volatile(destination, value, T, _)       \
+  __atomic_store_n((volatile __typeof__(*(destination)) *)(destination),       \
+                   (value), __ATOMIC_RELEASE)
+#define Eurydice_atomic_store_seqcst_volatile(destination, value, T, _)        \
+  __atomic_store_n((volatile __typeof__(*(destination)) *)(destination),       \
+                   (value), __ATOMIC_SEQ_CST)
+
 // C++ HELPERS
 
 #if defined(__cplusplus)

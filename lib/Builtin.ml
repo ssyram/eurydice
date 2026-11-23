@@ -282,6 +282,23 @@ let atomic_load order volatile =
     arg_names = [ "source" ];
   }
 
+(** Store a scalar atomically; the runtime macro evaluates address and value once. *)
+let atomic_store order volatile =
+  {
+    name =
+      ( [ "Eurydice" ],
+        "atomic_store_" ^ order
+        ^
+        if volatile then
+          "_volatile"
+        else
+          "" );
+    typ = Krml.Helpers.fold_arrow [ TBuf (TBound 0, false); TBound 0 ] TUnit;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "destination"; "value" ];
+  }
+
 (** Get the alignment of the given type, corresponding to `alignof` in C. This corresponds to
     `ConstantExpr::AlignOf` in Charon, which is itself used in metadata field `align` in vtable. *)
 let alignof =
@@ -1654,6 +1671,12 @@ let builtin_funcs =
     atomic_load "relaxed" true;
     atomic_load "acquire" true;
     atomic_load "seqcst" true;
+    atomic_store "relaxed" false;
+    atomic_store "release" false;
+    atomic_store "seqcst" false;
+    atomic_store "relaxed" true;
+    atomic_store "release" true;
+    atomic_store "seqcst" true;
     function_pointer_transmute;
     alignof;
     array_repeat;

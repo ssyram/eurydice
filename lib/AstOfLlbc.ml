@@ -5334,6 +5334,83 @@ let atomic_load_definition env (decl : C.fun_decl) =
           body )
   | _ -> failwith "Unsupported atomic load scalar representation or target alignment"
 
+(** Store a supported monomorphic scalar with its original memory order and volatile qualifier.
+    Invalid store orders, unknown instantiations and unsupported target alignments fail explicitly.
+*)
+let atomic_store_definition env (decl : C.fun_decl) =
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  if scheme.n <> 0 || scheme.n_cgs <> 0 then
+    failwith "Atomic stores require monomorphic type and ordering arguments";
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  let generics =
+    match List.rev decl.item_meta.name with
+    | C.PeInstantiated binder :: _ -> binder.binder_value
+    | _ -> failwith "Missing atomic store instantiation"
+  in
+  let order, volatile =
+    match generics.const_generics with
+    | [
+     { kind = C.CAdt (Some variant, []); ty = C.TAdt { id; _ } }; { kind = C.CBool volatile; _ };
+    ] ->
+        let variants =
+          match (env.get_nth_type id).kind with
+          | C.Enum variants -> variants
+          | _ -> failwith "Atomic ordering is not a defined enum"
+        in
+        let order = (C.VariantId.nth variants variant).variant_name in
+        let order =
+          match order with
+          | "Relaxed" -> "relaxed"
+          | "Release" -> "release"
+          | "SeqCst" -> "seqcst"
+          | _ -> failwith "Invalid atomic store ordering"
+        in
+        order, volatile
+    | _ -> failwith "Unsupported atomic store ordering arguments"
+  in
+  let pointer_bytes =
+    match
+      List.map
+        (fun (_, (info : C.target_info)) -> info.target_pointer_size)
+        env.crate.target_information
+    with
+    | size :: rest when List.for_all (( = ) size) rest -> size
+    | _ -> failwith "Missing or target-dependent atomic pointer size"
+  in
+  let supported =
+    match List.rev inputs with
+    | value :: _ ->
+        begin match value with
+        | K.TInt (UInt8 | UInt16 | UInt32 | Int8 | Int16 | Int32 | SizeT | PtrdiffT) | K.TBuf _ ->
+            true
+        | K.TInt (UInt64 | Int64) when pointer_bytes >= 8 -> true
+        | _ -> false
+        end
+    | [] -> false
+  in
+  match inputs with
+  | [ (K.TBuf (element, false) as source); value ]
+    when element = value && output = K.TUnit && supported ->
+      let builtin = Builtin.atomic_store order volatile in
+      let body =
+        K.with_type output
+          (K.EApp
+             ( Builtin.expr_of_builtin_t builtin [ value ],
+               [ K.with_type source (K.EBound 1); K.with_type value (K.EBound 0) ] ))
+      in
+      K.DFunction
+        ( None,
+          flags_of_meta decl.item_meta,
+          0,
+          0,
+          output,
+          lid_of_name env decl.item_meta.name,
+          [
+            Krml.Helpers.fresh_binder "destination" source; Krml.Helpers.fresh_binder "value" value;
+          ],
+          body )
+  | _ -> failwith "Unsupported atomic store scalar representation or target alignment"
+
 (** Identify standard panic entry points that may survive Charon's reconstruction pass. This does
     not classify arbitrary diverging functions as panics or replace the program's panic handler. *)
 let is_panic_entry env (decl : C.fun_decl) =
@@ -5495,6 +5572,10 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
   | IdType id when RustNames.is_m128i env id -> None
   | IdFun id when is_assert_failed env (env.get_nth_function id).item_meta.name -> None
+  | IdFun id
+    when match (env.get_nth_function id).body with
+         | C.IntrinsicBody ("atomic_store", _) -> true
+         | _ -> false -> Some (atomic_store_definition env (env.get_nth_function id))
   | IdFun id when is_panic_entry env (env.get_nth_function id) ->
       Some (panic_entry_definition env (env.get_nth_function id))
   | IdFun id when is_result_expect env (env.get_nth_function id) ->
