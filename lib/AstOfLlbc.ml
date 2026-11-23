@@ -4995,6 +4995,93 @@ let result_expect_definition env (decl : C.fun_decl) =
           body )
   | _ -> failwith "Unsupported Result::expect signature"
 
+(** Identify borrowing-only CString methods, never constructors or ownership transfers. *)
+let cstring_borrow_operation env (decl : C.fun_decl) =
+  let matches pattern =
+    Charon.NameMatcher.match_name env.name_ctx RustNames.config
+      (Charon.NameMatcher.parse_pattern pattern)
+      (pure_c_name decl.item_meta.name)
+  in
+  match
+    List.find_opt
+      (fun name -> matches ("alloc::ffi::c_str::{alloc::ffi::c_str::CString}::" ^ name))
+      [ "as_bytes"; "as_bytes_with_nul"; "as_c_str" ]
+  with
+  | Some name -> Some name
+  | None ->
+      if
+        matches "alloc::ffi::c_str::{core::ops::deref::Deref<alloc::ffi::c_str::CString>}::deref"
+        || matches
+             "alloc::ffi::c_str::{core::ops::deref::Deref<alloc::ffi::c_str::CString, \
+              core::ffi::c_str::CStr>}::deref"
+      then
+        Some "as_c_str"
+      else
+        None
+
+(** Borrow the existing boxed byte slice of a CString. Byte views exclude the terminating NUL only
+    for as_bytes; CStr references retain its metadata. Validate the extracted wrapper shape and
+    preserve the backing pointer, without copying, allocating, or inventing a CStr layout. *)
+let cstring_borrow_definition env (decl : C.fun_decl) operation =
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  match decl.signature.inputs, inputs, output with
+  | ( [ C.TRef (_, C.TAdt { id; generics; _ }, _) ],
+      [ (K.TBuf (wrapper, _) as input) ],
+      K.TApp (dst, [ element; K.TInt SizeT ]) )
+    when is_dst_ref dst ->
+      let field =
+        match (env.get_nth_type id).kind with
+        | C.Struct [ field ] -> field
+        | _ -> failwith "Unsupported CString storage wrapper"
+      in
+      let field_ty =
+        C.tsubst
+          (List.map (fun (constant : C.constant_expr) -> constant.kind) generics.const_generics)
+          generics.types field.field_ty
+      in
+      let storage_type = typ_of_ty env field_ty in
+      let storage_dst =
+        match storage_type with
+        | K.TApp (lid, [ K.TInt UInt8; K.TInt SizeT ]) when is_dst_ref lid -> lid
+        | _ -> failwith "CString storage is not an extracted boxed byte slice"
+      in
+      let receiver = K.with_type input (K.EBound 0) in
+      let value = Krml.Helpers.mk_deref ~const:true wrapper receiver.node in
+      let storage = K.with_type storage_type (K.EField (value, struct_field_name 0 field)) in
+      let data_type = K.TBuf (K.TInt UInt8, storage_dst = Builtin.dst_ref_shared) in
+      let data = K.with_type data_type (K.EField (storage, "ptr")) in
+      let pointer_type = K.TBuf (element, dst = Builtin.dst_ref_shared) in
+      let data = K.with_type pointer_type (K.ECast (data, pointer_type)) in
+      let length = K.with_type (K.TInt SizeT) (K.EField (storage, "meta")) in
+      let view length = K.with_type output (K.EFlat [ Some "ptr", data; Some "meta", length ]) in
+      let body =
+        if operation <> "as_bytes" then
+          view length
+        else
+          K.with_type output
+            (K.EIfThenElse
+               ( K.with_type K.TBool
+                   (K.EApp
+                      (Krml.Helpers.mk_op Eq (K.TInt SizeT), [ length; Krml.Helpers.zero_usize ])),
+                 K.with_type output (K.EAbort (Some output, Some "invalid CString storage")),
+                 view
+                   (K.with_type (K.TInt SizeT)
+                      (K.EApp
+                         ( Krml.Helpers.mk_op Sub (K.TInt SizeT),
+                           [ length; K.with_type (K.TInt SizeT) (K.EConstant (SizeT, "1")) ] ))) ))
+      in
+      K.DFunction
+        ( None,
+          flags_of_meta decl.item_meta,
+          scheme.n_cgs,
+          scheme.n,
+          output,
+          lid_of_name env decl.item_meta.name,
+          [ Krml.Helpers.fresh_binder "self" input ],
+          body )
+  | _ -> failwith "Unsupported CString borrow signature"
+
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
   | IdType id when RustNames.is_m128i env id -> None
@@ -5003,6 +5090,9 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
       Some (panic_entry_definition env (env.get_nth_function id))
   | IdFun id when is_result_expect env (env.get_nth_function id) ->
       Some (result_expect_definition env (env.get_nth_function id))
+  | IdFun id when Option.is_some (cstring_borrow_operation env (env.get_nth_function id)) ->
+      let decl = env.get_nth_function id in
+      Some (cstring_borrow_definition env decl (Option.get (cstring_borrow_operation env decl)))
   | IdFun id when is_slice_constructor (env.get_nth_function id) ->
       Some (slice_constructor_definition env (env.get_nth_function id))
   | IdFun id when Option.is_some (vector_operation env (env.get_nth_function id)) ->
