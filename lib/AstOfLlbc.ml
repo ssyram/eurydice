@@ -591,6 +591,10 @@ let extern_symbol_constant (constant : C.constant_expr) =
 (* Native optional function declarations, shared by all value reads within one crate. *)
 let weak_symbol_functions = Hashtbl.create 7
 
+(* Each closed Rust type owns a static identity object within the translated crate. Keys retain
+   nominal Rust types and bound lifetimes, not their possibly identical erased C layouts. *)
+let type_identity_objects = Hashtbl.create 7
+
 (* Given the result type, const generics, and type arguments, return the original type such that
    After applying the const generics and type arguments, we get the result type.
 *)
@@ -1024,6 +1028,52 @@ and expression_of_const_generic env (cg : C.constant_expr) =
     Unsupported aggregate kinds are rejected rather than given an invented representation. *)
 and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
   match constant.kind, constant.ty with
+  | CTypeId rust_type, TAdt reference
+    when (env.get_nth_type reference.id).item_meta.lang_item = Some C.RustcLangItemTypeId ->
+      let closed =
+        object
+          inherit [_] C.iter_ty
+          method visit_'r _ _ = ()
+          method! visit_TVar _ _ = failwith "TypeId requires a closed Rust type"
+          method! visit_CVar _ _ = failwith "TypeId requires closed const arguments"
+        end
+      in
+      closed#visit_ty () rust_type;
+      let name =
+        match Hashtbl.find_opt type_identity_objects rust_type with
+        | Some name -> name
+        | None ->
+            let name =
+              ( [ "Eurydice" ],
+                "type_identity_" ^ string_of_int (Hashtbl.length type_identity_objects) )
+            in
+            Hashtbl.add type_identity_objects rust_type name;
+            name
+      in
+      begin match (env.get_nth_type reference.id).kind with
+      | C.Struct [ field ] ->
+          begin match field.field_ty with
+          | C.TArray ((C.TRawPtr _ as element), { kind = C.CInteger count; _ }, _) ->
+              let count = Z.to_int (Charon.Scalars.get_val count) in
+              if count <= 0 || count > 16 then
+                failwith "Unsupported TypeId pointer-array representation";
+              let token_type = K.TBuf (K.TInt UInt8, false) in
+              let token = K.with_type token_type (K.EQualified name) in
+              let address = K.with_type (K.TBuf (token_type, true)) (K.EAddrOf token) in
+              let element = typ_of_ty env element in
+              let pointer = K.with_type element (K.ECast (address, element)) in
+              let array =
+                K.with_type
+                  (K.TArray (element, (SizeT, string_of_int count)))
+                  (K.EBufCreateL (Stack, List.init count (fun _ -> pointer)))
+              in
+              let storage = K.with_type (typ_of_ty env field.field_ty) (mk_expr_arr_struct array) in
+              K.with_type (typ_of_ty env constant.ty)
+                (K.EFlat [ Some (struct_field_name 0 field), storage ])
+          | _ -> failwith "TypeId requires its extracted raw-pointer array field"
+          end
+      | _ -> failwith "TypeId requires its extracted single-field struct"
+      end
   | CCast ({ kind = CExternSymbol symbol; _ }, CastTransmute destination), TAdt option
     when destination = constant.ty
          && (env.get_nth_type option.id).item_meta.lang_item = Some C.RustcLangItemOption ->
@@ -1773,7 +1823,8 @@ and expression_of_projection_operand (env : env) (operand : C.operand) : K.expr 
   | Constant { kind = CVar var; _ } -> expression_of_cg_var_id env (C.expect_free_var var)
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
       expression_of_typed_constant env constant
-  | Constant ({ kind = CFnPtr _ | CCast _ | CRef _ | CPtr _ | CRawMemory _; _ } as constant) ->
+  | Constant
+      ({ kind = CFnPtr _ | CCast _ | CRef _ | CPtr _ | CRawMemory _ | CTypeId _; _ } as constant) ->
       expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
@@ -2833,7 +2884,7 @@ let expression_of_operand (env : env) (op : C.operand) : K.expr =
       expression_of_typed_constant env constant
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
       expression_of_typed_constant env constant
-  | Constant ({ kind = CRef _ | CPtr _ | CCast _ | CRawMemory _; _ } as constant) ->
+  | Constant ({ kind = CRef _ | CPtr _ | CCast _ | CRawMemory _ | CTypeId _; _ } as constant) ->
       expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
@@ -6553,6 +6604,64 @@ let repeat_u16_definition env (decl : C.fun_decl) =
           body )
   | _ -> failwith "Unsupported usize::repeat_u16 signature or target width"
 
+(** Compare TypeId storage using the backend's structural comparison. Identity objects are keyed by
+    the complete Rust type; comparisons must not use the erased pointee layout. *)
+let type_id_equality_definition env (decl : C.fun_decl) =
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  match decl.signature.inputs, inputs with
+  | [ C.TAdt left; C.TAdt right ], [ input; other ]
+    when left = right && input = other && output = K.TBool && scheme.n = 0 && scheme.n_cgs = 0
+         && (env.get_nth_type left.id).item_meta.lang_item = Some C.RustcLangItemTypeId ->
+      let field, element, count =
+        match (env.get_nth_type left.id).kind with
+        | C.Struct [ field ] ->
+            begin match field.field_ty with
+            | C.TArray ((C.TRawPtr _ as element), { kind = C.CInteger count; _ }, _) ->
+                field, typ_of_ty env element, Z.to_int (Charon.Scalars.get_val count)
+            | _ -> failwith "TypeId equality requires its raw-pointer array field"
+            end
+        | _ -> failwith "TypeId equality requires its extracted single-field struct"
+      in
+      if count <= 0 || count > 16 then
+        failwith "Unsupported TypeId comparison storage size";
+      let array argument =
+        let wrapper =
+          K.with_type (typ_of_ty env field.field_ty)
+            (K.EField (K.with_type input (K.EBound argument), struct_field_name 0 field))
+        in
+        K.with_type (K.TArray (element, (SizeT, string_of_int count))) (K.EField (wrapper, "data"))
+      in
+      let compare index =
+        let at argument =
+          K.with_type element
+            (K.EBufRead
+               ( array argument,
+                 K.with_type (K.TInt SizeT) (K.EConstant (SizeT, string_of_int index)) ))
+        in
+        let comparison =
+          K.with_type
+            (Krml.Helpers.fold_arrow [ element; element ] K.TBool)
+            (K.EPolyComp (Krml.Constant.PEq, element))
+        in
+        K.with_type K.TBool (K.EApp (comparison, [ at 1; at 0 ]))
+      in
+      let body =
+        List.fold_left
+          (fun combined index -> mk_op_app Krml.Constant.And combined [ compare index ])
+          Krml.Helpers.etrue (List.init count Fun.id)
+      in
+      K.DFunction
+        ( None,
+          [ Private ],
+          0,
+          0,
+          K.TBool,
+          lid_of_name env decl.item_meta.name,
+          [ Krml.Helpers.fresh_binder "left" input; Krml.Helpers.fresh_binder "right" input ],
+          body )
+  | _ -> failwith "Unsupported type_id_eq intrinsic signature"
+
 (** Connect Rust's native Global deallocation boundary to the same host hook as Box and Vec. The
     caller owns a nonzero allocation and has already destroyed its contents. Accept only the closed
     compiler shim ABI and extracted NonNull byte-pointer storage; never guess an aggregate
@@ -6618,6 +6727,10 @@ let global_deallocator_definition env (decl : C.fun_decl) =
 
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
+  | IdFun id
+    when match (env.get_nth_function id).body with
+         | C.IntrinsicBody ("type_id_eq", _) -> true
+         | _ -> false -> Some (type_id_equality_definition env (env.get_nth_function id))
   | IdFun id
     when let decl = env.get_nth_function id in
          (not decl.item_meta.is_local) && decl.signature.abi = C.AbiRust
@@ -7315,6 +7428,7 @@ let complete_type_declarations env declarations =
 
 let file_of_crate (crate : Charon.LlbcAst.crate) : Krml.Ast.file =
   Hashtbl.clear weak_symbol_functions;
+  Hashtbl.clear type_identity_objects;
   Hashtbl.clear constant_storage_types;
   constant_storage_decls := [];
   let crate = disambiguate_constructor_names crate in
@@ -7401,6 +7515,15 @@ let file_of_crate (crate : Charon.LlbcAst.crate) : Krml.Ast.file =
       weak_symbol_functions []
     |> List.sort (fun left right -> compare (K.lid_of_decl left) (K.lid_of_decl right))
   in
-  let trans_decls = weak_symbols @ trans_decls in
+  let identity_objects =
+    Hashtbl.fold
+      (fun _ name declarations ->
+        let token_type = K.TBuf (K.TInt UInt8, false) in
+        K.DGlobal ([ Private ], name, 0, token_type, K.with_type token_type K.EBufNull)
+        :: declarations)
+      type_identity_objects []
+    |> List.sort (fun left right -> compare (K.lid_of_decl left) (K.lid_of_decl right))
+  in
+  let trans_decls = identity_objects @ weak_symbols @ trans_decls in
   let trans_decls = complete_type_declarations env trans_decls in
   name, preserve_addressed_globals (List.rev !constant_storage_decls @ trans_decls)
