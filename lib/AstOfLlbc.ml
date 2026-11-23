@@ -3682,6 +3682,11 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
       let t_from = typ_of_ty env ty_from and t_to = typ_of_ty env ty_to in
       let e = expression_of_operand env e in
       begin match meta, t_from, destruct_arr_dst_ref t_to with
+      | MetaVTableUpcast [], _, _
+        when t_from = t_to && erase_cast_regions ty_from = erase_cast_regions ty_to ->
+          (* Weakening only the trait object's lifetime retains its data and vtable. A real
+             supertrait upcast or mutability change must not take this identity path. *)
+          e
       | MetaVTable (_, metadata), TBuf (_, source_const), _ ->
           begin match t_to with
           | TApp (lid, [ element; metadata_type ]) when is_dst_ref lid && element = Builtin.c_void_t
