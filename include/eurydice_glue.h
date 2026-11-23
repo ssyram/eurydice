@@ -762,6 +762,40 @@ static inline Eurydice_vec Eurydice_vec_empty2(size_t element_size,
 
 #define Eurydice_vec_empty(size, alignment, T, _)                              \
   Eurydice_vec_empty2((size), (alignment))
+
+/* Allocate uninitialized spare capacity; length remains zero. Rust ZSTs and
+ * zero capacity use aligned dangling pointers and perform no allocation.
+ * Check both the Rust byte bound and translated C storage before multiplying;
+ * unsupported alignment and allocation failure terminate rather than produce
+ * an invalid vector. This path only accepts translator-validated element types.
+ */
+static inline Eurydice_vec Eurydice_vec_with_capacity2(size_t capacity,
+                                                       size_t element_size,
+                                                       size_t element_alignment,
+                                                       size_t storage_size) {
+  Eurydice_vec value = Eurydice_vec_empty2(element_size, element_alignment);
+  if (element_size == 0 || capacity == 0)
+    return value;
+  if (storage_size == 0 || element_alignment == 0 ||
+      capacity > (size_t)PTRDIFF_MAX / element_size ||
+      capacity > (size_t)PTRDIFF_MAX / storage_size ||
+      element_alignment > alignof(max_align_t) ||
+      storage_size % element_alignment != 0) {
+    KRML_HOST_EPRINTF("unsupported or overflowing Vec capacity layout\n");
+    KRML_HOST_EXIT(255);
+  }
+  char *storage = (char *)EURYDICE_MALLOC(capacity * storage_size);
+  if (storage == NULL) {
+    KRML_HOST_EPRINTF("Vec allocation failed\n");
+    KRML_HOST_EXIT(255);
+  }
+  value.ptr = storage;
+  value.capacity = capacity;
+  return value;
+}
+
+#define Eurydice_vec_with_capacity(capacity, size, alignment, stride, T, _)    \
+  Eurydice_vec_with_capacity2((capacity), (size), (alignment), (stride))
 #define Eurydice_vec_length(v, T, _) ((v)->len)
 #define Eurydice_vec_capacity(v, element_size, T, _)                           \
   ((element_size) == 0 ? SIZE_MAX : (v)->capacity)

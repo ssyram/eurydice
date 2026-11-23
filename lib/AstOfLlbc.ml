@@ -4510,13 +4510,14 @@ let vector_operation env (decl : C.fun_decl) =
         if
           (matches ("alloc::vec::{alloc::vec::Vec<@T, alloc::alloc::Global>}::" ^ operation)
           || matches ("alloc::vec::{alloc::vec::Vec<@T>}::" ^ operation))
-          && (operation <> "new" || decl.generics.types = [])
+          && ((not (List.mem operation [ "new"; "with_capacity" ])) || decl.generics.types = [])
         then
           Some operation
         else
           None)
       [
         "new";
+        "with_capacity";
         "len";
         "capacity";
         "is_empty";
@@ -4560,6 +4561,7 @@ let vector_definition env (decl : C.fun_decl) operation =
   let element =
     match output, inputs with
     | TApp (lid, [ t ]), [ TUnit ] when lid = Builtin.vec -> t
+    | TApp (lid, [ t ]), [ TInt SizeT ] when lid = Builtin.vec -> t
     | _, [ TBuf (TApp (lid, [ t ]), _) ] when lid = Builtin.vec -> t
     | TUnit, [ TBuf (TApp (lid, [ t ]), false); TInt SizeT ] when lid = Builtin.vec -> t
     | _ -> failwith "Unsupported vector observer signature"
@@ -4572,7 +4574,7 @@ let vector_definition env (decl : C.fun_decl) operation =
   let receiver = with_type (List.hd inputs) (EBound (List.length inputs - 1)) in
   let body =
     match operation with
-    | "new" ->
+    | "new" | "with_capacity" ->
         if scheme.n <> 0 || scheme.n_cgs <> 0 then
           failwith "Vector construction requires monomorphic Rust layout";
         let rust_element =
@@ -4616,11 +4618,46 @@ let vector_definition env (decl : C.fun_decl) operation =
           | C.TPattern (ty, _) -> query builtin choose ty
           | _ -> c_query ()
         in
-        app Builtin.vec_empty
-          [
-            query Builtin.sizeof (fun layout -> layout.C.size) rust_element;
-            query Builtin.alignof (fun layout -> layout.C.align) rust_element;
-          ]
+        let size = query Builtin.sizeof (fun layout -> layout.C.size) rust_element in
+        let alignment = query Builtin.alignof (fun layout -> layout.C.align) rust_element in
+        if operation = "new" then
+          app Builtin.vec_empty [ size; alignment ]
+        else begin
+          (* Restrict allocated elements to representations whose C stride preserves Rust
+             alignment. Arbitrary ADTs and tuples can change layout during datatype erasure. *)
+          let rec compatible = function
+            | C.TScalar (C.TInteger (C.Signed I128 | C.Unsigned U128)) -> false
+            | C.TScalar _ | C.TRef _ | C.TRawPtr _ | C.TFnPtr _ | C.TFnDef _ | C.TNever -> true
+            | C.TArray (item, _, _) | C.TPattern (item, _) -> compatible item
+            | C.TAdt { id; builtin = None; _ } ->
+                let sizes =
+                  List.map
+                    (fun (_, layout) -> layout_value layout.C.size)
+                    (env.get_nth_type id).layout
+                in
+                begin match sizes with
+                | Some { node = EConstant (_, "0"); _ } :: rest ->
+                    List.for_all
+                      (function
+                        | Some { node = EConstant (_, "0"); _ } -> true
+                        | _ -> false)
+                      rest
+                | _ -> false
+                end
+            | C.TAdt ({ builtin = Some C.TTuple; _ } as tref) ->
+                let generics = Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref in
+                generics.types = []
+            | _ -> false
+          in
+          if not (compatible rust_element) then
+            failwith "Vector allocation requires a scalar/pointer/array or known zero-sized element";
+          let stride =
+            with_type (TInt SizeT)
+              (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
+          in
+          app Builtin.vec_with_capacity
+            [ with_type (TInt SizeT) (EBound 0); size; alignment; stride ]
+        end
     | "len" -> app Builtin.vec_length [ receiver ]
     | "capacity" ->
         let size =

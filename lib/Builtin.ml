@@ -827,6 +827,18 @@ let vec_empty =
     arg_names = [ "element_size"; "element_alignment" ];
   }
 
+(** Allocate spare capacity without creating initialized elements. The translator supplies Rust
+    layout facts and the translated C stride only for supported element representations. *)
+let vec_with_capacity =
+  {
+    name = [ "Eurydice" ], "vec_with_capacity";
+    typ =
+      Krml.Helpers.fold_arrow [ TInt SizeT; TInt SizeT; TInt SizeT; TInt SizeT ] (mk_vec (TBound 0));
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "capacity"; "element_size"; "element_alignment"; "storage_size" ];
+  }
+
 let vec_observer name const result =
   {
     name = [ "Eurydice" ], name;
@@ -1534,6 +1546,7 @@ let builtin_funcs =
     vec_overflows;
     vec_failed;
     vec_empty;
+    vec_with_capacity;
     vec_length;
     vec_capacity;
     vec_set_length;
