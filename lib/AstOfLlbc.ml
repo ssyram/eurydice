@@ -830,14 +830,26 @@ and insert_lid_full_generic (env : env) (full_name : K.lident) (name : Charon.Ty
     | PeInstantiated args -> pure_lid_of_name env pre, (args.binder_value : C.generic_args)
     | _ -> full_name, { C.types = []; regions = []; const_generics = []; trait_refs = [] }
   in
-  let cgs, tys =
-    ( List.map (expression_of_const_generic env) generic.const_generics,
-      List.map (typ_of_ty env) generic.types )
+  (* A bare dyn Trait is not a sized value type. Keep its concrete monomorphic
+     name rather than reconstructing a fictitious by-value generic argument.
+     References and raw pointers still use the ordinary typed vtable path. *)
+  let rec unsized_trait_argument = function
+    | C.TDynTrait _ -> true
+    | C.TPattern (ty, _) -> unsized_trait_argument ty
+    | _ -> false
   in
-  if not (Hashtbl.mem lid_full_generic full_name) then
-    L.log "AstOfLlbc" "mono name : %a\n repolyed name : %a with cgs %a and tys %a " plid full_name
-      plid item_name pexprs cgs ptyps tys;
-  Hashtbl.add lid_full_generic full_name (item_name, cgs, tys, [])
+  if List.exists unsized_trait_argument generic.types then
+    Hashtbl.replace lid_full_generic full_name (full_name, [], [], [])
+  else begin
+    let cgs, tys =
+      ( List.map (expression_of_const_generic env) generic.const_generics,
+        List.map (typ_of_ty env) generic.types )
+    in
+    if not (Hashtbl.mem lid_full_generic full_name) then
+      L.log "AstOfLlbc" "mono name : %a\n repolyed name : %a with cgs %a and tys %a " plid full_name
+        plid item_name pexprs cgs ptyps tys;
+    Hashtbl.add lid_full_generic full_name (item_name, cgs, tys, [])
+  end
 
 and lid_of_name (env : env) (name : Charon.Types.name) : K.lident =
   let lid = pure_lid_of_name env name in

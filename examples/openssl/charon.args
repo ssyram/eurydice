@@ -227,3 +227,10 @@
 --include=core::slice::memchr
 --include=alloc::vec::_::extend
 --include=alloc::vec::spec_extend
+--include=core::io::error
+--include=std::sys::io::error
+--include=core::sync::atomic::AtomicPtr
+--include=core::sync::atomic::_::new
+--include=core::sync::atomic::private
+--include=core::cell::UnsafeCell
+--include=core::num::_::wrapping_sub

@@ -4,3 +4,5 @@ foreign_types_shared::Opaque
 std::path::Path
 --forward-type
 std::ffi::os_str::OsStr
+--forward-type
+core::error::Error::vtable
