@@ -193,3 +193,7 @@
 --include=core::slice::_::iter_mut
 --include=core::num::_::from_be_bytes
 --include=core::num::_::from_be
+--include=std::sync::poison::mutex::_::new
+--include=std::sys::sync::mutex::futex::_::new
+--include=std::sync::poison::_::new
+--include=std::sys::sync::mutex::futex::UNLOCKED
