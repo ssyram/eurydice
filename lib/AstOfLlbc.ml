@@ -595,6 +595,9 @@ let weak_symbol_functions = Hashtbl.create 7
    nominal Rust types and bound lifetimes, not their possibly identical erased C layouts. *)
 let type_identity_objects = Hashtbl.create 7
 
+(* Typed callback-table views of otherwise untyped, provenance-bearing CTFE allocations. *)
+let provenance_global_storage : (C.global_decl_id, C.constant_expr) Hashtbl.t = Hashtbl.create 7
+
 (* Given the result type, const generics, and type arguments, return the original type such that
    After applying the const generics and type arguments, we get the result type.
 *)
@@ -1335,7 +1338,12 @@ and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
       then
         failwith "Constant pointer requires directly addressable matching global storage";
       let storage =
-        K.with_type (typ_of_ty env global.ty) (K.EQualified (lid_of_name env global.item_meta.name))
+        let ty =
+          match Hashtbl.find_opt provenance_global_storage id with
+          | Some value -> value.C.ty
+          | None -> global.ty
+        in
+        K.with_type (typ_of_ty env ty) (K.EQualified (lid_of_name env global.item_meta.name))
       in
       let address = K.with_type (K.TBuf (storage.typ, true)) (K.EAddrOf storage) in
       let output = typ_of_ty env constant.ty in
@@ -1392,9 +1400,19 @@ and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
       then
         failwith "Constant reference requires directly addressable matching global storage";
       let value =
-        K.with_type (typ_of_ty env global.ty) (K.EQualified (lid_of_name env global.item_meta.name))
+        let ty =
+          match Hashtbl.find_opt provenance_global_storage id with
+          | Some value -> value.C.ty
+          | None -> global.ty
+        in
+        K.with_type (typ_of_ty env ty) (K.EQualified (lid_of_name env global.item_meta.name))
       in
-      K.with_type (typ_of_ty env constant.ty) (K.EAddrOf value)
+      let pointer = K.with_type (K.TBuf (value.typ, true)) (K.EAddrOf value) in
+      let output = typ_of_ty env constant.ty in
+      if pointer.typ = output then
+        pointer
+      else
+        K.with_type output (K.ECast (pointer, output))
   | (CSizeOf _ | CAlignOf _), _ ->
       let value = expression_of_constant_value env constant.kind in
       let typ = typ_of_ty env constant.ty in
@@ -1472,6 +1490,14 @@ and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
       | _ -> expression_of_constant_value env constant.kind
       end
   | _ -> expression_of_constant_value env constant.kind
+
+(** A raw allocation may have a unique typed, immutable callback-table view. Emit the table itself,
+    so C stores genuine function pointers rather than guessed integer bytes or an aliasing wrapper.
+*)
+and expression_of_global_constant env id : K.expr =
+  match Hashtbl.find_opt provenance_global_storage id with
+  | Some value -> expression_of_typed_constant env value
+  | None -> expression_of_typed_constant env (env.get_nth_global id).value
 
 (** Construct an inhabited value for empty raw memory only from known zero-sized components. Unit,
     empty arrays, tuples, structs and unions with an inhabited member are supported. Never, opaque
@@ -1690,6 +1716,8 @@ let rec expression_of_place ?(addressable = false) (env : env) (p : C.place) : K
   | PlaceGlobal { id; _ }
     when Option.is_none (Charon.GAstUtils.init_fun_id_of_global (env.get_nth_global id)) ->
       let global = env.get_nth_global id in
+      if Hashtbl.mem provenance_global_storage id then
+        failwith "Typed provenance storage cannot be copied as its original raw aggregate";
       if is_aggregate_constant global.value then
         let storage = expression_of_typed_constant env global.value in
         let e = K.with_type storage.typ (K.EQualified (lid_of_name env global.item_meta.name)) in
@@ -7210,7 +7238,7 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
     ->
       (* Evaluated globals retain the storage mutability of their original declaration. *)
       let global = env.get_nth_global id in
-      let body = expression_of_typed_constant env global.value in
+      let body = expression_of_global_constant env id in
       let flags =
         thread_local_flags global @ [ Krml.Common.Private ]
         @ (if global_needs_writable_storage env global then
@@ -7562,9 +7590,154 @@ let complete_type_declarations env declarations =
   List.iter (visitor#visit_decl ()) declarations;
   List.rev !added @ declarations
 
+(** Recover immutable, padding-free callback tables from explicit constant pointer casts. Every
+    native function pointer word must retain matching provenance, zero offset and ordered bytes.
+    Unknown layouts, competing typed views and raw aggregate copies remain unsupported. *)
+let discover_provenance_global_storage env =
+  let views = Hashtbl.create 7 in
+  let pointer_size =
+    lazy
+      (match env.crate.target_information with
+      | (_, first) :: rest
+        when first.target_pointer_size > 0
+             && List.for_all
+                  (fun (_, (other : C.target_info)) ->
+                    other.target_pointer_size = first.target_pointer_size)
+                  rest -> first.target_pointer_size
+      | _ -> failwith "Provenance storage requires a consistent target pointer width")
+  in
+  let register id target (reference : C.type_decl_ref) bytes =
+    let declaration = env.get_nth_type reference.C.id in
+    match declaration.kind with
+    | C.Struct fields when fields <> [] ->
+        let types =
+          Charon.Substitute.type_decl_get_instantiated_field_types declaration None
+            reference.generics
+        in
+        if
+          List.for_all
+            (function
+              | C.TFnPtr _ -> true
+              | _ -> false)
+            types
+        then begin
+          let pointer_size = Lazy.force pointer_size in
+          let expected_size = pointer_size * List.length fields in
+          let matching (_, (layout : C.layout)) =
+            (match layout.size.chosen with
+              | Some (C.SizeExprConstant { kind = C.CInteger count; _ }) ->
+                  Z.equal (Charon.Scalars.get_val count) (Z.of_int expected_size)
+              | _ -> false)
+            &&
+            match layout.variant_layouts with
+            | [ Some variant ] ->
+                List.length variant.field_offsets = List.length fields
+                && List.mapi
+                     (fun index (offset : C.offset_expr) ->
+                       offset.chosen = Some (index * pointer_size))
+                     variant.field_offsets
+                   |> List.for_all Fun.id
+            | _ -> false
+          in
+          if
+            List.length bytes <> expected_size
+            || declaration.layout = []
+            || not (List.for_all matching declaration.layout)
+          then
+            failwith "Callback-table provenance requires a padding-free matching Rust layout";
+          let decode ty bytes : C.constant_expr =
+            match bytes with
+            | C.Provenance ((C.ProvFunction (pointer, source) as provenance), offset, 0) :: _
+              when Z.equal (Charon.Scalars.get_val offset) Z.zero
+                   && erase_cast_regions source = erase_cast_regions ty
+                   && List.mapi
+                        (fun index -> function
+                          | C.Provenance (same, off, ordinal) ->
+                              same = provenance
+                              && Z.equal (Charon.Scalars.get_val off) Z.zero
+                              && ordinal = index
+                          | _ -> false)
+                        bytes
+                      |> List.for_all Fun.id -> { C.kind = C.CFnPtr pointer; ty }
+            | _ -> failwith "Callback-table field requires intact matching function provenance"
+          in
+          let rec decode_fields types bytes =
+            match types with
+            | [] -> []
+            | ty :: rest ->
+                let word, remaining = Krml.KList.split pointer_size bytes in
+                decode ty word :: decode_fields rest remaining
+          in
+          let value : C.constant_expr =
+            { C.kind = C.CAdt (None, decode_fields types bytes); ty = target }
+          in
+          begin match Hashtbl.find_opt provenance_global_storage id with
+          | None -> Hashtbl.add provenance_global_storage id value
+          | Some previous when previous = value -> ()
+          | Some _ -> failwith "Raw provenance allocation has incompatible typed table views"
+          end
+        end
+    | _ -> ()
+  in
+  let visitor =
+    object
+      inherit [_] Charon.LlbcAstUtils.iter_crate as super
+
+      method! visit_constant_expr () constant =
+        (match constant.C.kind with
+        | C.CCast
+            ( {
+                kind =
+                  C.CPtr
+                    ( C.RShared,
+                      { global_place_kind = C.GlobalPlaceGlobal (C.ProvGlobal global); _ },
+                      None );
+                _;
+              },
+              C.CastRawPtr
+                ( C.TRef (_, (C.TAdt reference as target), C.RShared)
+                | C.TRawPtr ((C.TAdt reference as target), C.RShared) ) ) ->
+            let storage = env.get_nth_global global.id in
+            begin match storage.value.kind with
+            | C.CRawMemory bytes
+              when List.exists
+                     (function
+                       | C.Provenance _ -> true
+                       | _ -> false)
+                     bytes ->
+                Hashtbl.replace views global.id
+                  (target :: Option.value ~default:[] (Hashtbl.find_opt views global.id));
+                let anonymous_immutable =
+                  match storage.global_kind, List.rev storage.item_meta.name with
+                  | C.AnonConst, _ -> true
+                  | C.Static (false, _, false), C.PeBuiltin (C.PePromotedConst, _) :: _ -> true
+                  | _ -> false
+                in
+                if not anonymous_immutable then
+                  failwith "Typed provenance tables require immutable anonymous allocation storage";
+                register global.id target reference bytes
+            | _ -> ()
+            end
+        | _ -> ());
+        super#visit_constant_expr () constant
+    end
+  in
+  visitor#visit_crate () env.crate;
+  Hashtbl.iter
+    (fun id (value : C.constant_expr) ->
+      if
+        not
+          (List.for_all
+             (fun target -> erase_cast_regions target = erase_cast_regions value.C.ty)
+             (Hashtbl.find views id))
+      then
+        failwith "Raw provenance allocation has competing aggregate pointer views")
+    provenance_global_storage
+
 let file_of_crate (crate : Charon.LlbcAst.crate) : Krml.Ast.file =
   Hashtbl.clear weak_symbol_functions;
   Hashtbl.clear type_identity_objects;
+  Hashtbl.clear provenance_global_storage;
   Hashtbl.clear constant_storage_types;
   constant_storage_decls := [];
   let crate = disambiguate_constructor_names crate in
@@ -7635,6 +7808,7 @@ let file_of_crate (crate : Charon.LlbcAst.crate) : Krml.Ast.file =
       generic_params = Charon.TypesUtils.empty_generic_params;
     }
   in
+  discover_provenance_global_storage env;
   let trans_decls = decls_of_declarations env declarations in
   let weak_symbols =
     Hashtbl.fold
