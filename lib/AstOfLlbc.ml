@@ -3420,6 +3420,9 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
   | C.NullaryOp C.UbChecks -> check_query env.crate.runtime_checks.ub_checks
   | C.NullaryOp C.OverflowChecks -> check_query env.crate.runtime_checks.overflow_checks
   | C.NullaryOp C.ContractChecks -> check_query env.crate.runtime_checks.contract_checks
+  | C.Len (place, _, _) ->
+      let _, _, length = buffer_of_place env place in
+      length
   | Use (op, _) -> expression_of_operand env op
   (* Generally, MIR / current LLBC is guaranteed to apply [Deref] only to places that are
      references or raw pointers, in these cases [&*p] == [p].

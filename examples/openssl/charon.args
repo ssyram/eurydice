@@ -183,3 +183,13 @@
 --include=std::sys::os_str
 --include=std::path::_::as_os_str
 --include=std::ffi::os_str::_::to_str
+--include=core::str::_::parse
+--include=core::net::parser
+--include=core::net::ip_addr
+--include=core::iter::adapters::enumerate
+--include=core::iter::traits::iterator::Iterator::enumerate
+--include=core::iter::traits::collect
+--include=core::slice::_::split_first
+--include=core::slice::_::iter_mut
+--include=core::num::_::from_be_bytes
+--include=core::num::_::from_be
