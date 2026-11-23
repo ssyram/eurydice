@@ -309,6 +309,9 @@ Supported options:|}
   let files = Eurydice.Cleanup2.check_addrof#visit_files () files in
   let files = Krml.Simplify.sequence_to_let#visit_files () files in
   let files = Eurydice.Cleanup2.hoist#visit_files [] files in
+  (* Hoisting borrowed projections can expose conditional initializers; lower them to
+     assignments before C emission, retaining the branch evaluation and addressable local. *)
+  let files = Krml.Simplify.let_if_to_assign#visit_files () files in
   let files = Eurydice.Cleanup2.fixup_hoist#visit_files () files in
   Eurydice.Logging.log "Phase2.75" "%a" pfiles files;
   let files = Eurydice.Cleanup2.globalize_global_locals lid_origins files in
