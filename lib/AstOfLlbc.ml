@@ -7696,7 +7696,7 @@ let discover_provenance_global_storage env =
               },
               C.CastRawPtr
                 ( C.TRef (_, (C.TAdt reference as target), C.RShared)
-                | C.TRawPtr ((C.TAdt reference as target), C.RShared) ) ) ->
+                | C.TRawPtr ((C.TAdt reference as target), _) ) ) ->
             let storage = env.get_nth_global global.id in
             begin match storage.value.kind with
             | C.CRawMemory bytes
@@ -7715,6 +7715,8 @@ let discover_provenance_global_storage env =
                 in
                 if not anonymous_immutable then
                   failwith "Typed provenance tables require immutable anonymous allocation storage";
+                (* A mutable raw pointer does not make its immutable backing allocation writable.
+                   Keep the actual C object const; mutable references are deliberately excluded. *)
                 register global.id target reference bytes
             | _ -> ()
             end
