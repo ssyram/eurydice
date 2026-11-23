@@ -262,7 +262,18 @@ let expand_mono_slice_to_array =
 
 let builtin_func_lids = List.map lid_of_decl Builtin.builtin_defined_funcs
 
-let drop_unused_builtin files =
+(* Include external helpers only after expression lowering has introduced its builtin calls.
+   Removing their unused signatures before datatype placement avoids spurious dependencies on
+   nominal Rust types; reachable helpers and all non-builtin declarations are retained. *)
+let drop_unused_builtin ?(externals = false) files =
+  let candidates =
+    builtin_func_lids
+    @
+    if externals then
+      List.map (fun (b : Builtin.builtin) -> b.name) Builtin.builtin_funcs
+    else
+      []
+  in
   let open Krml in
   let open Krml.Common in
   let seen = Hashtbl.create 41 in
@@ -304,7 +315,7 @@ let drop_unused_builtin files =
       if
         (List.exists (( = ) Private) flags || Drop.lid lid)
         && (not (Hashtbl.mem seen lid))
-        && List.mem lid builtin_func_lids
+        && List.mem lid candidates
       then
         None
       else

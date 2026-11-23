@@ -219,6 +219,7 @@ Supported options:|}
   let files = Eurydice.Cleanup2.recognize_asserts#visit_files () files in
   (* Temporary workaround until Aeneas supports nested loops *)
   let files = Eurydice.Cleanup2.inline_loops#visit_files () files in
+  let files = Eurydice.PreCleanup.drop_unused_builtin ~externals:true files in
   (* Following the krml order of phases here *)
   let files = Krml.Inlining.inline_type_abbrevs files in
   let files = Krml.Monomorphization.functions files in
