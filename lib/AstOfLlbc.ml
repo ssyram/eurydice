@@ -1021,6 +1021,30 @@ and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
       let pointer = expression_of_typed_constant env function_pointer in
       let output = typ_of_ty env destination in
       K.with_type output (K.ECast (pointer, output))
+  | ( CRef
+        ( { global_place_kind = GlobalPlaceGlobal (ProvGlobal { id; generics }); _ },
+          Some (MetaLength length) ),
+      TRef (_, TSlice (element, _), RShared) )
+    when generics.types = [] && generics.const_generics = [] && generics.trait_refs = [] ->
+      let global = env.get_nth_global id in
+      let storage =
+        match global.ty, length.kind with
+        | TArray (source, { kind = CInteger capacity; _ }, _), CInteger count
+          when erase_cast_regions source = erase_cast_regions element
+               && Z.sign (Charon.Scalars.get_val count) >= 0
+               && Z.leq (Charon.Scalars.get_val count) (Charon.Scalars.get_val capacity)
+               && Option.is_none (Charon.GAstUtils.init_fun_id_of_global global) ->
+            K.with_type (typ_of_ty env global.ty)
+              (K.EQualified (lid_of_name env global.item_meta.name))
+        | _ -> failwith "Constant slice reference requires defined matching array storage"
+      in
+      (* The array wrapper contains only its data field, at offset zero. Preserve the global's
+         address and explicit metadata; do not copy storage into a temporary compound literal. *)
+      let address = K.with_type (K.TBuf (storage.typ, true)) (K.EAddrOf storage) in
+      let pointer_type = K.TBuf (typ_of_ty env element, true) in
+      let pointer = K.with_type pointer_type (K.ECast (address, pointer_type)) in
+      K.with_type (typ_of_ty env constant.ty)
+        (K.EFlat [ Some "ptr", pointer; Some "meta", expression_of_typed_constant env length ])
   | ( CRef ({ global_place_kind = GlobalPlaceGlobal (ProvGlobal { id; generics }); _ }, None),
       TRef (_, target, RShared) )
     when generics.types = [] && generics.const_generics = [] && generics.trait_refs = []
@@ -1255,7 +1279,7 @@ let rec expression_of_place (env : env) (p : C.place) : K.expr =
           let ptr = K.ECast (K.with_type (K.TBuf (storage.typ, true)) (K.EAddrOf e), ptr_t) in
           Krml.Helpers.mk_deref ~const:true original ptr
       else
-        expression_of_constant_value env global.value.kind
+        expression_of_typed_constant env global.value
   | PlaceGlobal { id; _ } ->
       let global = env.get_nth_global id in
       K.with_type (typ_of_ty env p.ty) (K.EQualified (lid_of_name env global.item_meta.name))
@@ -1494,7 +1518,7 @@ and expression_of_projection_operand (env : env) (operand : C.operand) : K.expr 
   | Constant { kind = CVar var; _ } -> expression_of_cg_var_id env (C.expect_free_var var)
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
       expression_of_typed_constant env constant
-  | Constant ({ kind = CFnPtr _ | CCast _; _ } as constant) ->
+  | Constant ({ kind = CFnPtr _ | CCast _ | CRef _; _ } as constant) ->
       expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
@@ -2548,6 +2572,7 @@ let expression_of_operand (env : env) (op : C.operand) : K.expr =
       expression_of_typed_constant env constant
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
       expression_of_typed_constant env constant
+  | Constant ({ kind = CRef _; _ } as constant) -> expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
 let is_str env var_id =
