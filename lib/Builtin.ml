@@ -901,6 +901,57 @@ let vec_reserve =
     arg_names = [ "vector"; "additional"; "element_size"; "element_alignment"; "storage_size" ];
   }
 
+(** Repeat only structurally Copy values. Owned/custom Clone values require their real clone and
+    drop behavior; the translator must reject them instead of calling these byte-copy helpers. *)
+let vec_resize_copy =
+  {
+    name = [ "Eurydice" ], "vec_resize_copy";
+    typ =
+      Krml.Helpers.fold_arrow
+        [
+          TBuf (mk_vec (TBound 0), false);
+          TInt SizeT;
+          TBuf (TBound 0, true);
+          TInt SizeT;
+          TInt SizeT;
+          TInt SizeT;
+        ]
+        TUnit;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "vector"; "length"; "value"; "element_size"; "element_alignment"; "storage_size" ];
+  }
+
+let vec_resize_zst =
+  {
+    name = [ "Eurydice" ], "vec_resize_zst";
+    typ = Krml.Helpers.fold_arrow [ TBuf (mk_vec (TBound 0), false); TInt SizeT ] TUnit;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "vector"; "length" ];
+  }
+
+let vec_from_elem_copy =
+  {
+    name = [ "Eurydice" ], "vec_from_elem_copy";
+    typ =
+      Krml.Helpers.fold_arrow
+        [ TBuf (TBound 0, true); TInt SizeT; TInt SizeT; TInt SizeT; TInt SizeT ]
+        (mk_vec (TBound 0));
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "value"; "length"; "element_size"; "element_alignment"; "storage_size" ];
+  }
+
+let vec_from_elem_zst =
+  {
+    name = [ "Eurydice" ], "vec_from_elem_zst";
+    typ = Krml.Helpers.fold_arrow [ TInt SizeT; TInt SizeT ] (mk_vec (TBound 0));
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "length"; "element_alignment" ];
+  }
+
 let vec_observer name const result =
   {
     name = [ "Eurydice" ], name;
@@ -1614,6 +1665,10 @@ let builtin_funcs =
     vec_extend_copy_shared;
     vec_extend_copy_mut;
     vec_reserve;
+    vec_resize_copy;
+    vec_resize_zst;
+    vec_from_elem_copy;
+    vec_from_elem_zst;
     vec_length;
     vec_capacity;
     vec_set_length;

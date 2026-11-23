@@ -4523,6 +4523,7 @@ let vector_operation env (decl : C.fun_decl) =
         "push";
         "reserve";
         "extend_from_slice";
+        "resize";
         "len";
         "capacity";
         "is_empty";
@@ -4536,28 +4537,34 @@ let vector_operation env (decl : C.fun_decl) =
         "truncate";
       ]
   in
-  match inherent with
-  | Some _ -> inherent
-  | None ->
-      if
-        matches
-          "alloc::vec::{core::ops::deref::Deref<alloc::vec::Vec<@T, alloc::alloc::Global>>}::deref"
-        || matches "alloc::vec::{core::ops::deref::Deref<alloc::vec::Vec<@T>>}::deref"
-      then
-        Some "as_slice"
-      else if
-        matches
-          "alloc::vec::{core::ops::deref::DerefMut<alloc::vec::Vec<@T, \
-           alloc::alloc::Global>>}::deref_mut"
-        || matches "alloc::vec::{core::ops::deref::DerefMut<alloc::vec::Vec<@T>>}::deref_mut"
-      then
-        Some "as_mut_slice"
-      else
-        None
+  if matches "alloc::vec::from_elem" then
+    Some "from_elem"
+  else
+    match
+      inherent
+    with
+    | Some _ -> inherent
+    | None ->
+        if
+          matches
+            "alloc::vec::{core::ops::deref::Deref<alloc::vec::Vec<@T, \
+             alloc::alloc::Global>>}::deref"
+          || matches "alloc::vec::{core::ops::deref::Deref<alloc::vec::Vec<@T>>}::deref"
+        then
+          Some "as_slice"
+        else if
+          matches
+            "alloc::vec::{core::ops::deref::DerefMut<alloc::vec::Vec<@T, \
+             alloc::alloc::Global>>}::deref_mut"
+          || matches "alloc::vec::{core::ops::deref::DerefMut<alloc::vec::Vec<@T>>}::deref_mut"
+        then
+          Some "as_mut_slice"
+        else
+          None
 
-(** Emit nonallocating vector methods using the existing runtime representation. Constructors
-    require monomorphic Rust layout information; observers work for polymorphic elements too.
-    Missing or target-dependent constructor layouts are rejected rather than guessed from C. *)
+(** Emit supported Global vector methods using the existing runtime representation. Allocation and
+    moves require known monomorphic layouts; observers support polymorphic elements too. Missing
+    layouts and unimplemented Clone behavior are rejected, never guessed or shallow-copied. *)
 let vector_definition env (decl : C.fun_decl) operation =
   let open K in
   let env = { env with generic_params = decl.generics } in
@@ -4568,9 +4575,12 @@ let vector_definition env (decl : C.fun_decl) operation =
     | TApp (lid, [ t ]), [ TUnit ] when lid = Builtin.vec -> t
     | TApp (lid, [ t ]), [ TInt SizeT ] when lid = Builtin.vec -> t
     | TApp (lid, [ t ]), [ TInt SizeT; _ ] when lid = Builtin.vec -> t
+    | TApp (lid, [ t ]), [ value; TInt SizeT ] when lid = Builtin.vec && value = t -> t
     | _, [ TBuf (TApp (lid, [ t ]), _) ] when lid = Builtin.vec -> t
     | TUnit, [ TBuf (TApp (lid, [ t ]), false); TInt SizeT ] when lid = Builtin.vec -> t
     | TUnit, [ TBuf (TApp (lid, [ t ]), false); value ] when lid = Builtin.vec && value = t -> t
+    | TUnit, [ TBuf (TApp (lid, [ t ]), false); TInt SizeT; value ]
+      when lid = Builtin.vec && value = t -> t
     | TUnit, [ TBuf (TApp (lid, [ t ]), false); TApp (slice, [ item; TInt SizeT ]) ]
       when lid = Builtin.vec && is_dst_ref slice && item = t -> t
     | _ -> failwith "Unsupported vector observer signature"
@@ -4583,12 +4593,19 @@ let vector_definition env (decl : C.fun_decl) operation =
   let receiver = with_type (List.hd inputs) (EBound (List.length inputs - 1)) in
   let body =
     match operation with
-    | "new" | "with_capacity" | "with_capacity_in" | "push" | "reserve" | "extend_from_slice" ->
+    | "new"
+    | "with_capacity"
+    | "with_capacity_in"
+    | "push"
+    | "reserve"
+    | "extend_from_slice"
+    | "resize"
+    | "from_elem" ->
         if scheme.n <> 0 || scheme.n_cgs <> 0 then
           failwith "Vector construction requires monomorphic Rust layout";
         let rust_element =
           let vector_type =
-            if List.mem operation [ "push"; "reserve"; "extend_from_slice" ] then
+            if List.mem operation [ "push"; "reserve"; "extend_from_slice"; "resize" ] then
               match
                 decl.signature.inputs
               with
@@ -4639,7 +4656,7 @@ let vector_definition env (decl : C.fun_decl) operation =
         in
         let size = query Builtin.sizeof (fun layout -> layout.C.size) rust_element in
         let alignment = query Builtin.alignof (fun layout -> layout.C.align) rust_element in
-        if operation = "extend_from_slice" then begin
+        if List.mem operation [ "extend_from_slice"; "resize"; "from_elem" ] then begin
           (* Bytewise cloning is valid only for structurally Copy representations. In
              particular, never shallow-copy an owned ADT with an arbitrary Clone impl. *)
           let rec copy_layout = function
@@ -4652,18 +4669,58 @@ let vector_definition env (decl : C.fun_decl) operation =
             | _ -> false
           in
           if not (copy_layout rust_element) then
-            failwith "Vector slice extension requires structurally Copy element layout";
-          let source = with_type (List.nth inputs 1) (EBound 0) in
-          let stride =
-            with_type (TInt SizeT)
-              (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
-          in
-          let builtin =
-            match source.typ with
-            | TApp (lid, _) when lid = Builtin.dst_ref_shared -> Builtin.vec_extend_copy_shared
-            | _ -> Builtin.vec_extend_copy_mut
-          in
-          app builtin [ receiver; source; size; alignment; stride ]
+            failwith "Vector cloning requires structurally Copy element layout";
+          if operation <> "extend_from_slice" then begin
+            let rec zero = function
+              | C.TArray (item, count, _) ->
+                  (match count.kind with
+                    | C.CInteger value -> Z.equal (Charon.Scalars.get_val value) Z.zero
+                    | _ -> false)
+                  || zero item
+              | C.TPattern (item, _) -> zero item
+              | C.TAdt ({ builtin = Some C.TTuple; _ } as tref) ->
+                  let args = Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref in
+                  List.for_all zero args.types
+              | _ -> false
+            in
+            let length =
+              with_type (TInt SizeT)
+                (EBound
+                   (if operation = "resize" then
+                      1
+                    else
+                      0))
+            in
+            let value index =
+              with_type (TBuf (element, true)) (EAddrOf (with_type element (EBound index)))
+            in
+            let stride =
+              with_type (TInt SizeT)
+                (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
+            in
+            if operation = "resize" then
+              if zero rust_element then
+                app Builtin.vec_resize_zst [ receiver; length ]
+              else
+                app Builtin.vec_resize_copy [ receiver; length; value 0; size; alignment; stride ]
+            else if zero rust_element then
+              app Builtin.vec_from_elem_zst [ length; alignment ]
+            else
+              app Builtin.vec_from_elem_copy [ value 1; length; size; alignment; stride ]
+          end
+          else begin
+            let source = with_type (List.nth inputs 1) (EBound 0) in
+            let stride =
+              with_type (TInt SizeT)
+                (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
+            in
+            let builtin =
+              match source.typ with
+              | TApp (lid, _) when lid = Builtin.dst_ref_shared -> Builtin.vec_extend_copy_shared
+              | _ -> Builtin.vec_extend_copy_mut
+            in
+            app builtin [ receiver; source; size; alignment; stride ]
+          end
         end
         else if List.mem operation [ "push"; "reserve" ] then begin
           let rec unsupported_scalar_layout = function
@@ -4675,7 +4732,7 @@ let vector_definition env (decl : C.fun_decl) operation =
             | _ -> false
           in
           if unsupported_scalar_layout rust_element then
-            failwith "Vector push requires supported function-item and scalar layout";
+            failwith "Vector growth requires supported function-item and scalar layout";
           let rec zero = function
             | C.TArray (item, length, _) ->
                 (match length.kind with

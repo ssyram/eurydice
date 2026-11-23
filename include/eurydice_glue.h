@@ -898,6 +898,58 @@ static inline void Eurydice_vec_extend_copy2(Eurydice_vec *vector,
                               (stride));                                       \
   } while (0)
 #define Eurydice_vec_extend_copy_mut Eurydice_vec_extend_copy_shared
+
+/* Fill newly initialized slots with copies of an already-evaluated Copy value.
+ * Shrinking changes length only, because the translator proves no drop is due.
+ */
+static inline void Eurydice_vec_resize_copy2(Eurydice_vec *vector,
+                                             size_t length, const void *value,
+                                             size_t element_size,
+                                             size_t element_alignment,
+                                             size_t storage_size) {
+  if (length > vector->len) {
+    Eurydice_vec_reserve2(vector, length - vector->len, element_size,
+                          element_alignment, storage_size);
+    if (element_size != 0)
+      for (size_t i = vector->len; i < length; ++i)
+        memcpy(vector->ptr + i * storage_size, value, storage_size);
+  }
+  vector->len = length;
+}
+
+/* Construct len initialized Copy elements with exactly the requested spare
+ * capacity. Zero count allocates nothing; the helper still checks byte bounds.
+ */
+static inline Eurydice_vec
+Eurydice_vec_from_elem_copy2(const void *value, size_t length,
+                             size_t element_size, size_t element_alignment,
+                             size_t storage_size) {
+  Eurydice_vec vector = Eurydice_vec_with_capacity2(
+      length, element_size, element_alignment, storage_size);
+  if (element_size != 0)
+    for (size_t i = 0; i < length; ++i)
+      memcpy(vector.ptr + i * storage_size, value, storage_size);
+  vector.len = length;
+  return vector;
+}
+
+static inline Eurydice_vec Eurydice_vec_from_elem_zst2(size_t length,
+                                                       size_t alignment) {
+  Eurydice_vec vector = Eurydice_vec_empty2(0, alignment);
+  vector.len = length;
+  return vector;
+}
+
+#define Eurydice_vec_resize_copy(vector, length, value, size, align, stride,   \
+                                 T, _)                                         \
+  Eurydice_vec_resize_copy2((vector), (length), (value), (size), (align),      \
+                            (stride))
+#define Eurydice_vec_resize_zst(vector, length, T, _)                          \
+  ((void)((vector)->len = (length)))
+#define Eurydice_vec_from_elem_copy(value, length, size, align, stride, T, _)  \
+  Eurydice_vec_from_elem_copy2((value), (length), (size), (align), (stride))
+#define Eurydice_vec_from_elem_zst(length, alignment, T, _)                    \
+  Eurydice_vec_from_elem_zst2((length), (alignment))
 #define Eurydice_vec_length(v, T, _) ((v)->len)
 #define Eurydice_vec_capacity(v, element_size, T, _)                           \
   ((element_size) == 0 ? SIZE_MAX : (v)->capacity)
