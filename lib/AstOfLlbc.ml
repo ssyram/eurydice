@@ -4911,12 +4911,54 @@ let panic_entry_definition env (decl : C.fun_decl) =
       List.map (Krml.Helpers.fresh_binder "argument") inputs,
       K.with_type output (K.EAbort (None, Some "panic!")) )
 
+(** Match Result::expect independently of the final monomorphization suffix. *)
+let is_result_expect env (decl : C.fun_decl) =
+  Charon.NameMatcher.match_name env.name_ctx RustNames.config
+    (Charon.NameMatcher.parse_pattern "core::result::{core::result::Result<@T, @E>}::expect")
+    (pure_c_name decl.item_meta.name)
+
+(** Extract Ok from the declaration's actual Result representation, retaining its message argument.
+    Err terminates like the existing unwrap builtin; unwinding and Debug formatting are not
+    implemented by this backend. Unknown signature shapes fail rather than guess. *)
+let result_expect_definition env (decl : C.fun_decl) =
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  match inputs with
+  | [ result; message ] when message = Builtin.str_t ~const:true ->
+      let payload = Krml.Helpers.fresh_binder "value" output in
+      let body =
+        K.with_type output
+          (K.EMatch
+             ( Unchecked,
+               K.with_type result (K.EBound 1),
+               [
+                 ( [ payload ],
+                   K.with_type result (K.PCons ("Ok", [ K.with_type output (K.PBound 0) ])),
+                   K.with_type output (K.EBound 0) );
+                 ( [],
+                   K.with_type result K.PWild,
+                   K.with_type output (K.EAbort (Some output, Some "expect not Ok")) );
+               ] ))
+      in
+      K.DFunction
+        ( None,
+          flags_of_meta decl.item_meta,
+          scheme.n_cgs,
+          scheme.n,
+          output,
+          lid_of_name env decl.item_meta.name,
+          List.map (Krml.Helpers.fresh_binder "argument") inputs,
+          body )
+  | _ -> failwith "Unsupported Result::expect signature"
+
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
   | IdType id when RustNames.is_m128i env id -> None
   | IdFun id when is_assert_failed env (env.get_nth_function id).item_meta.name -> None
   | IdFun id when is_panic_entry env (env.get_nth_function id) ->
       Some (panic_entry_definition env (env.get_nth_function id))
+  | IdFun id when is_result_expect env (env.get_nth_function id) ->
+      Some (result_expect_definition env (env.get_nth_function id))
   | IdFun id when is_slice_constructor (env.get_nth_function id) ->
       Some (slice_constructor_definition env (env.get_nth_function id))
   | IdFun id when Option.is_some (vector_operation env (env.get_nth_function id)) ->
