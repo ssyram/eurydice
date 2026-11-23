@@ -5480,6 +5480,111 @@ let atomic_store_definition env (decl : C.fun_decl) =
           body )
   | _ -> failwith "Unsupported atomic store scalar representation or target alignment"
 
+(** Lower exchange and compare/exchange intrinsics on supported mono scalar storage. Preserve
+    observed values, success bits and both Rust memory orders. Rust allows stronger failure orders
+    than GCC does; strengthen only the success order to their join for that case. Unsupported
+    layouts and malformed intrinsic signatures are rejected rather than treated as plain stores. *)
+let atomic_rmw_definition env (decl : C.fun_decl) intrinsic =
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  if scheme.n <> 0 || scheme.n_cgs <> 0 then
+    failwith "Atomic RMW requires monomorphic arguments";
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  let arguments =
+    match List.rev decl.item_meta.name with
+    | C.PeInstantiated binder :: _ -> binder.binder_value
+    | _ -> failwith "Missing atomic RMW instantiation"
+  in
+  let order (constant : C.constant_expr) =
+    match constant.kind, constant.ty with
+    | C.CAdt (Some variant, []), C.TAdt { id; _ } ->
+        begin match (env.get_nth_type id).kind with
+        | C.Enum variants ->
+            begin match (C.VariantId.nth variants variant).variant_name with
+            | "Relaxed" -> "relaxed"
+            | "Acquire" -> "acquire"
+            | "Release" -> "release"
+            | "AcqRel" -> "acqrel"
+            | "SeqCst" -> "seqcst"
+            | _ -> failwith "Unknown atomic RMW ordering"
+            end
+        | _ -> failwith "Atomic RMW ordering is not a defined enum"
+        end
+    | _ -> failwith "Atomic RMW requires concrete ordering values"
+  in
+  let orders = List.map order arguments.const_generics in
+  let pointer_bytes =
+    match
+      List.map
+        (fun (_, (target : C.target_info)) -> target.target_pointer_size)
+        env.crate.target_information
+    with
+    | size :: rest when List.for_all (( = ) size) rest -> size
+    | _ -> failwith "Missing or target-dependent atomic RMW pointer size"
+  in
+  let supported = function
+    | K.TInt (UInt8 | UInt16 | UInt32 | Int8 | Int16 | Int32 | SizeT | PtrdiffT) | K.TBuf _ -> true
+    | K.TInt (UInt64 | Int64) -> pointer_bytes >= 8
+    | _ -> false
+  in
+  let body =
+    match intrinsic, orders, inputs with
+    | "atomic_xchg", [ order ], [ (K.TBuf (element, false) as pointer); value ]
+      when element = value && output = value && supported value ->
+        let builtin = Builtin.atomic_exchange order in
+        K.with_type output
+          (K.EApp
+             ( Builtin.expr_of_builtin_t builtin [ value ],
+               [ K.with_type pointer (K.EBound 1); K.with_type value (K.EBound 0) ] ))
+    | ( ("atomic_cxchg" | "atomic_cxchgweak"),
+        [ success; failure ],
+        [ (K.TBuf (element, false) as pointer); expected; desired ] )
+      when element = expected && expected = desired && supported expected
+           && output = K.TTuple [ expected; K.TBool ] ->
+        if not (List.mem failure [ "relaxed"; "acquire"; "seqcst" ]) then
+          failwith "Invalid compare/exchange failure ordering";
+        let success =
+          match success, failure with
+          | _, "seqcst" -> "seqcst"
+          | "relaxed", "acquire" -> "acquire"
+          | "release", "acquire" -> "acqrel"
+          | _ -> success
+        in
+        let builtin =
+          Builtin.atomic_compare_exchange (intrinsic = "atomic_cxchgweak") success failure
+        in
+        let expected_binder, observed = Krml.Helpers.mk_binding ~mut:true "observed" expected in
+        let success_binder, succeeded = Krml.Helpers.mk_binding ~mut:true "succeeded" K.TBool in
+        let address = K.with_type (K.TBuf (expected, false)) (K.EAddrOf observed) in
+        let call =
+          K.with_type K.TBool
+            (K.EApp
+               ( Builtin.expr_of_builtin_t builtin [ expected ],
+                 [ K.with_type pointer (K.EBound 2); address; K.with_type desired (K.EBound 0) ] ))
+        in
+        Krml.Helpers.nest
+          [
+            expected_binder, K.with_type expected K.EAny; success_binder, K.with_type K.TBool K.EAny;
+          ]
+          output
+          (K.with_type output
+             (K.ESequence
+                [
+                  K.with_type K.TUnit (K.EAssign (observed, K.with_type expected (K.EBound 1)));
+                  K.with_type K.TUnit (K.EAssign (succeeded, call));
+                  K.with_type output (K.ETuple [ observed; succeeded ]);
+                ]))
+    | _ -> failwith "Unsupported atomic RMW signature or target alignment"
+  in
+  K.DFunction
+    ( None,
+      flags_of_meta decl.item_meta,
+      0,
+      0,
+      output,
+      lid_of_name env decl.item_meta.name,
+      List.mapi (fun i ty -> Krml.Helpers.fresh_binder ("argument" ^ string_of_int i) ty) inputs,
+      body )
+
 (** Identify standard panic entry points that may survive Charon's reconstruction pass. This does
     not classify arbitrary diverging functions as panics or replace the program's panic handler. *)
 let is_panic_entry env (decl : C.fun_decl) =
@@ -5640,6 +5745,18 @@ let cstring_borrow_definition env (decl : C.fun_decl) operation =
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
   | IdType id when RustNames.is_m128i env id -> None
+  | IdFun id
+    when begin match (env.get_nth_function id).body with
+         | C.IntrinsicBody (("atomic_xchg" | "atomic_cxchg" | "atomic_cxchgweak"), _) -> true
+         | _ -> false
+         end ->
+      let decl = env.get_nth_function id in
+      let intrinsic =
+        match decl.body with
+        | C.IntrinsicBody (name, _) -> name
+        | _ -> assert false
+      in
+      Some (atomic_rmw_definition env decl intrinsic)
   | IdFun id when is_assert_failed env (env.get_nth_function id).item_meta.name -> None
   | IdFun id
     when match (env.get_nth_function id).body with

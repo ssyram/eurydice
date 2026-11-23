@@ -76,6 +76,90 @@ static inline int32_t Eurydice_sse2_movemask_epi8(Eurydice_m128i value) {
   __atomic_store_n((volatile __typeof__(*(destination)) *)(destination),       \
                    (value), __ATOMIC_SEQ_CST)
 
+/* Native read-modify-write operations, with compile-time memory orders. */
+#define Eurydice_atomic_exchange_relaxed(destination, value, T, _)             \
+  __atomic_exchange_n((destination), (value), __ATOMIC_RELAXED)
+#define Eurydice_atomic_exchange_acquire(destination, value, T, _)             \
+  __atomic_exchange_n((destination), (value), __ATOMIC_ACQUIRE)
+#define Eurydice_atomic_exchange_release(destination, value, T, _)             \
+  __atomic_exchange_n((destination), (value), __ATOMIC_RELEASE)
+#define Eurydice_atomic_exchange_acqrel(destination, value, T, _)              \
+  __atomic_exchange_n((destination), (value), __ATOMIC_ACQ_REL)
+#define Eurydice_atomic_exchange_seqcst(destination, value, T, _)              \
+  __atomic_exchange_n((destination), (value), __ATOMIC_SEQ_CST)
+#define Eurydice_atomic_compare_exchange_strong_relaxed_relaxed(               \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), false,     \
+                              __ATOMIC_RELAXED, __ATOMIC_RELAXED)
+#define Eurydice_atomic_compare_exchange_strong_acquire_relaxed(               \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), false,     \
+                              __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)
+#define Eurydice_atomic_compare_exchange_strong_acquire_acquire(               \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), false,     \
+                              __ATOMIC_ACQUIRE, __ATOMIC_ACQUIRE)
+#define Eurydice_atomic_compare_exchange_strong_release_relaxed(               \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), false,     \
+                              __ATOMIC_RELEASE, __ATOMIC_RELAXED)
+#define Eurydice_atomic_compare_exchange_strong_acqrel_relaxed(                \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), false,     \
+                              __ATOMIC_ACQ_REL, __ATOMIC_RELAXED)
+#define Eurydice_atomic_compare_exchange_strong_acqrel_acquire(                \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), false,     \
+                              __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)
+#define Eurydice_atomic_compare_exchange_strong_seqcst_relaxed(                \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), false,     \
+                              __ATOMIC_SEQ_CST, __ATOMIC_RELAXED)
+#define Eurydice_atomic_compare_exchange_strong_seqcst_acquire(                \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), false,     \
+                              __ATOMIC_SEQ_CST, __ATOMIC_ACQUIRE)
+#define Eurydice_atomic_compare_exchange_strong_seqcst_seqcst(                 \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), false,     \
+                              __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)
+#define Eurydice_atomic_compare_exchange_weak_relaxed_relaxed(                 \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), true,      \
+                              __ATOMIC_RELAXED, __ATOMIC_RELAXED)
+#define Eurydice_atomic_compare_exchange_weak_acquire_relaxed(                 \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), true,      \
+                              __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)
+#define Eurydice_atomic_compare_exchange_weak_acquire_acquire(                 \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), true,      \
+                              __ATOMIC_ACQUIRE, __ATOMIC_ACQUIRE)
+#define Eurydice_atomic_compare_exchange_weak_release_relaxed(                 \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), true,      \
+                              __ATOMIC_RELEASE, __ATOMIC_RELAXED)
+#define Eurydice_atomic_compare_exchange_weak_acqrel_relaxed(                  \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), true,      \
+                              __ATOMIC_ACQ_REL, __ATOMIC_RELAXED)
+#define Eurydice_atomic_compare_exchange_weak_acqrel_acquire(                  \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), true,      \
+                              __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)
+#define Eurydice_atomic_compare_exchange_weak_seqcst_relaxed(                  \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), true,      \
+                              __ATOMIC_SEQ_CST, __ATOMIC_RELAXED)
+#define Eurydice_atomic_compare_exchange_weak_seqcst_acquire(                  \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), true,      \
+                              __ATOMIC_SEQ_CST, __ATOMIC_ACQUIRE)
+#define Eurydice_atomic_compare_exchange_weak_seqcst_seqcst(                   \
+    destination, expected, desired, T, _)                                      \
+  __atomic_compare_exchange_n((destination), (expected), (desired), true,      \
+                              __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)
+
 // C++ HELPERS
 
 #if defined(__cplusplus)

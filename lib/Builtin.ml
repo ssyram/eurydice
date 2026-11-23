@@ -299,6 +299,33 @@ let atomic_store order volatile =
     arg_names = [ "destination"; "value" ];
   }
 
+(** Exchange a supported scalar atomically, returning its previous value. *)
+let atomic_exchange order =
+  {
+    name = [ "Eurydice" ], "atomic_exchange_" ^ order;
+    typ = Krml.Helpers.fold_arrow [ TBuf (TBound 0, false); TBound 0 ] (TBound 0);
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "destination"; "value" ];
+  }
+
+(** Compare and exchange updates the expected local on failure and returns success separately. *)
+let atomic_compare_exchange weak success failure =
+  {
+    name =
+      ( [ "Eurydice" ],
+        "atomic_compare_exchange_"
+        ^ (if weak then
+             "weak_"
+           else
+             "strong_")
+        ^ success ^ "_" ^ failure );
+    typ = Krml.Helpers.fold_arrow [ TBuf (TBound 0, false); TBuf (TBound 0, false); TBound 0 ] TBool;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "destination"; "expected"; "desired" ];
+  }
+
 (** Get the alignment of the given type, corresponding to `alignof` in C. This corresponds to
     `ConstantExpr::AlignOf` in Charon, which is itself used in metadata field `align` in vtable. *)
 let alignof =
@@ -1677,6 +1704,29 @@ let builtin_funcs =
     atomic_store "relaxed" true;
     atomic_store "release" true;
     atomic_store "seqcst" true;
+    atomic_exchange "relaxed";
+    atomic_exchange "acquire";
+    atomic_exchange "release";
+    atomic_exchange "acqrel";
+    atomic_exchange "seqcst";
+    atomic_compare_exchange false "relaxed" "relaxed";
+    atomic_compare_exchange false "acquire" "relaxed";
+    atomic_compare_exchange false "acquire" "acquire";
+    atomic_compare_exchange false "release" "relaxed";
+    atomic_compare_exchange false "acqrel" "relaxed";
+    atomic_compare_exchange false "acqrel" "acquire";
+    atomic_compare_exchange false "seqcst" "relaxed";
+    atomic_compare_exchange false "seqcst" "acquire";
+    atomic_compare_exchange false "seqcst" "seqcst";
+    atomic_compare_exchange true "relaxed" "relaxed";
+    atomic_compare_exchange true "acquire" "relaxed";
+    atomic_compare_exchange true "acquire" "acquire";
+    atomic_compare_exchange true "release" "relaxed";
+    atomic_compare_exchange true "acqrel" "relaxed";
+    atomic_compare_exchange true "acqrel" "acquire";
+    atomic_compare_exchange true "seqcst" "relaxed";
+    atomic_compare_exchange true "seqcst" "acquire";
+    atomic_compare_exchange true "seqcst" "seqcst";
     function_pointer_transmute;
     alignof;
     array_repeat;

@@ -236,3 +236,9 @@
 --include=core::num::_::wrapping_sub
 --include=core::sync::atomic::_::store
 --include=core::sync::atomic::atomic_store
+--include=core::sync::atomic::_::swap
+--include=core::sync::atomic::atomic_swap
+--include=core::sync::atomic::_::compare_exchange
+--include=core::sync::atomic::_::compare_exchange_weak
+--include=core::sync::atomic::atomic_compare_exchange
+--include=core::sync::atomic::atomic_compare_exchange_weak
