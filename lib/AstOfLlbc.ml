@@ -967,7 +967,7 @@ and expression_of_constant_value env (constant : C.constant_expr_kind) : K.expr 
   | CStr s ->
       (* A [str] value (not [&str]): only appears in globals, which are then borrowed with their
          length as metadata. *)
-      K.(with_type Krml.Checker.c_string (EString (Utf8.ascii_of_utf8_str s)))
+      K.(with_type Krml.Checker.c_string (EString s))
   | CChar c -> K.(with_type Builtin.char_t (EConstant (UInt32, string_of_int @@ Uchar.to_int c)))
   | CByteStr lst ->
       let str = List.map (Printf.sprintf "%#x") lst |> String.concat "" in
