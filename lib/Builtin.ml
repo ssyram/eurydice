@@ -264,6 +264,24 @@ let const_eval_check =
     arg_names = [ "runtime_enabled" ];
   }
 
+(** Load a scalar atomically with the selected memory order and optional volatile access. The
+    runtime macro preserves the pointed-to C type; callers validate Rust's intrinsic arguments. *)
+let atomic_load order volatile =
+  {
+    name =
+      ( [ "Eurydice" ],
+        "atomic_load_" ^ order
+        ^
+        if volatile then
+          "_volatile"
+        else
+          "" );
+    typ = Krml.Helpers.fold_arrow [ TBuf (TBound 0, true) ] (TBound 0);
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "source" ];
+  }
+
 (** Get the alignment of the given type, corresponding to `alignof` in C. This corresponds to
     `ConstantExpr::AlignOf` in Charon, which is itself used in metadata field `align` in vtable. *)
 let alignof =
@@ -1466,6 +1484,12 @@ let builtin_funcs =
     sse2_or_si128;
     sse2_movemask_epi8;
     const_eval_check;
+    atomic_load "relaxed" false;
+    atomic_load "acquire" false;
+    atomic_load "seqcst" false;
+    atomic_load "relaxed" true;
+    atomic_load "acquire" true;
+    atomic_load "seqcst" true;
     function_pointer_transmute;
     alignof;
     array_repeat;

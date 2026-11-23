@@ -38,6 +38,26 @@ static inline int32_t Eurydice_sse2_movemask_epi8(Eurydice_m128i value) {
 }
 #endif
 
+/* Keep atomic memory orders distinct from Rust enum discriminants. GCC/Clang
+   builtins operate on the original scalar address, without a non-atomic load.
+   Volatile variants add the qualifier to the whole pointee, including pointers.
+ */
+#define Eurydice_atomic_load_relaxed(source, T, _)                             \
+  __atomic_load_n((source), __ATOMIC_RELAXED)
+#define Eurydice_atomic_load_acquire(source, T, _)                             \
+  __atomic_load_n((source), __ATOMIC_ACQUIRE)
+#define Eurydice_atomic_load_seqcst(source, T, _)                              \
+  __atomic_load_n((source), __ATOMIC_SEQ_CST)
+#define Eurydice_atomic_load_relaxed_volatile(source, T, _)                    \
+  __atomic_load_n((const volatile __typeof__(*(source)) *)(source),            \
+                  __ATOMIC_RELAXED)
+#define Eurydice_atomic_load_acquire_volatile(source, T, _)                    \
+  __atomic_load_n((const volatile __typeof__(*(source)) *)(source),            \
+                  __ATOMIC_ACQUIRE)
+#define Eurydice_atomic_load_seqcst_volatile(source, T, _)                     \
+  __atomic_load_n((const volatile __typeof__(*(source)) *)(source),            \
+                  __ATOMIC_SEQ_CST)
+
 // C++ HELPERS
 
 #if defined(__cplusplus)

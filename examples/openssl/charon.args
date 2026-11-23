@@ -197,3 +197,16 @@
 --include=std::sys::sync::mutex::futex::_::new
 --include=std::sync::poison::_::new
 --include=std::sys::sync::mutex::futex::UNLOCKED
+--include=std::sync::once_lock::_::get
+--include=std::sync::once_lock::_::initialized
+--include=std::sync::once_lock::_::get_unchecked
+--include=std::sync::once::_::is_completed
+--include=std::sys::sync::once::futex::_::is_completed
+--include=std::sys::sync::once::futex::COMPLETE
+--include=core::mem::maybe_uninit::_::assume_init_ref
+--include=core::mem::maybe_uninit::_::as_ptr
+--include=core::sync::atomic::_::load
+--include=core::sync::atomic::_::as_ptr
+--include=core::sync::atomic::atomic_load
+--include=core::intrinsics::AtomicOrdering
+--include=core::cell::_::get

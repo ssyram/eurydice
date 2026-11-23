@@ -4814,6 +4814,73 @@ let box_pointer_conversion env (decl : C.fun_decl) =
       List.map (Krml.Helpers.fresh_binder "pointer") inputs,
       body )
 
+(** Lower a monomorphic Rust atomic_load intrinsic without weakening its memory order. Only integer
+    and thin-pointer representations supported by the C builtins are accepted. Uninstantiated
+    orderings, invalid load orders and 64-bit integers on 32-bit targets fail explicitly. *)
+let atomic_load_definition env (decl : C.fun_decl) =
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  if scheme.n <> 0 || scheme.n_cgs <> 0 then
+    failwith "Atomic loads require monomorphic type and ordering arguments";
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  let generics =
+    match List.rev decl.item_meta.name with
+    | C.PeInstantiated binder :: _ -> binder.binder_value
+    | _ -> failwith "Missing atomic load instantiation"
+  in
+  let order, volatile =
+    match generics.const_generics with
+    | [
+     { kind = C.CAdt (Some variant, []); ty = C.TAdt { id; _ } }; { kind = C.CBool volatile; _ };
+    ] ->
+        let variants =
+          match (env.get_nth_type id).kind with
+          | C.Enum variants -> variants
+          | _ -> failwith "Atomic ordering is not a defined enum"
+        in
+        let order = (C.VariantId.nth variants variant).variant_name in
+        let order =
+          match order with
+          | "Relaxed" -> "relaxed"
+          | "Acquire" -> "acquire"
+          | "SeqCst" -> "seqcst"
+          | _ -> failwith "Invalid atomic load ordering"
+        in
+        order, volatile
+    | _ -> failwith "Unsupported atomic load ordering arguments"
+  in
+  let pointer_bytes =
+    match
+      List.map
+        (fun (_, (info : C.target_info)) -> info.target_pointer_size)
+        env.crate.target_information
+    with
+    | size :: rest when List.for_all (( = ) size) rest -> size
+    | _ -> failwith "Missing or target-dependent atomic pointer size"
+  in
+  let supported =
+    match output with
+    | K.TInt (UInt8 | UInt16 | UInt32 | Int8 | Int16 | Int32 | SizeT | PtrdiffT) | K.TBuf _ -> true
+    | K.TInt (UInt64 | Int64) when pointer_bytes >= 8 -> true
+    | _ -> false
+  in
+  match inputs with
+  | [ (K.TBuf (element, _) as source) ] when element = output && supported ->
+      let builtin = Builtin.atomic_load order volatile in
+      let body =
+        K.with_type output
+          (K.EApp (Builtin.expr_of_builtin_t builtin [ output ], [ K.with_type source (K.EBound 0) ]))
+      in
+      K.DFunction
+        ( None,
+          flags_of_meta decl.item_meta,
+          0,
+          0,
+          output,
+          lid_of_name env decl.item_meta.name,
+          [ Krml.Helpers.fresh_binder "source" source ],
+          body )
+  | _ -> failwith "Unsupported atomic load scalar representation or target alignment"
+
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
   | IdType id when RustNames.is_m128i env id -> None
@@ -4826,6 +4893,10 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
       Some (vector_definition env decl operation)
   | IdFun id when is_box_pointer_conversion env (env.get_nth_function id) ->
       Some (box_pointer_conversion env (env.get_nth_function id))
+  | IdFun id
+    when match (env.get_nth_function id).body with
+         | C.IntrinsicBody ("atomic_load", _) -> true
+         | _ -> false -> Some (atomic_load_definition env (env.get_nth_function id))
   | IdType id
     when match (env.get_nth_type id).src with
          | BuiltinType _ -> true
