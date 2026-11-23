@@ -997,6 +997,42 @@ and expression_of_const_generic env (cg : C.constant_expr) =
     Unsupported aggregate kinds are rejected rather than given an invented representation. *)
 and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
   match constant.kind, constant.ty with
+  | CRawMemory (_ :: _ as bytes), TAdt reference
+    when (env.get_nth_type reference.id).item_meta.lang_item = Some C.RustcLangItemMaybeUninit
+         && List.for_all (( = ) C.Uninit) bytes ->
+      let declaration = env.get_nth_type reference.id in
+      let matching_layout (_, (layout : C.layout)) =
+        match layout.size.chosen with
+        | Some (C.SizeExprConstant { kind = C.CInteger count; _ }) ->
+            Z.equal (Charon.Scalars.get_val count) (Z.of_int (List.length bytes))
+        | _ -> false
+      in
+      if declaration.layout = [] || not (List.for_all matching_layout declaration.layout) then
+        failwith "Uninitialized MaybeUninit constant requires a matching known storage size";
+      begin match declaration.kind with
+      | C.Union fields ->
+          let member =
+            List.find_opt
+              (fun (_, (field : C.field)) ->
+                let field_type =
+                  C.tsubst
+                    (List.map
+                       (fun (constant : C.constant_expr) -> constant.kind)
+                       reference.generics.const_generics)
+                    reference.generics.types field.field_ty
+                in
+                typ_of_ty env field_type = K.TUnit)
+              (List.mapi (fun index field -> index, field) fields)
+          in
+          begin match member with
+          | Some (index, field) ->
+              (* Initialize the valid unit union member, never an uninitialized T payload. *)
+              K.with_type (typ_of_ty env constant.ty)
+                (K.EFlat [ Some (struct_field_name index field), Krml.Helpers.eunit ])
+          | None -> failwith "MaybeUninit constant requires an extracted unit union member"
+          end
+      | _ -> failwith "MaybeUninit constant requires its extracted union definition"
+      end
   | CRawMemory [], ty ->
       begin match empty_memory_constant env [] ty with
       | Some value -> value
@@ -1656,7 +1692,7 @@ and expression_of_projection_operand (env : env) (operand : C.operand) : K.expr 
   | Constant { kind = CVar var; _ } -> expression_of_cg_var_id env (C.expect_free_var var)
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
       expression_of_typed_constant env constant
-  | Constant ({ kind = CFnPtr _ | CCast _ | CRef _ | CPtr _ | CRawMemory []; _ } as constant) ->
+  | Constant ({ kind = CFnPtr _ | CCast _ | CRef _ | CPtr _ | CRawMemory _; _ } as constant) ->
       expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
@@ -2710,7 +2746,7 @@ let expression_of_operand (env : env) (op : C.operand) : K.expr =
       expression_of_typed_constant env constant
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
       expression_of_typed_constant env constant
-  | Constant ({ kind = CRef _ | CPtr _ | CCast _ | CRawMemory []; _ } as constant) ->
+  | Constant ({ kind = CRef _ | CPtr _ | CCast _ | CRawMemory _; _ } as constant) ->
       expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
