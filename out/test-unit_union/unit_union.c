@@ -15,7 +15,7 @@ uint32_t unit_union_after_empty_write(uint32_t value)
 
 unit_union_Slot unit_union_empty(void)
 {
-  return (KRML_CLITERAL(unit_union_Slot){ 0U });
+  return (KRML_CLITERAL(unit_union_Slot){ .value = 0U });
 }
 
 void unit_union_read_empty(const unit_union_Slot *slot)
