@@ -887,6 +887,20 @@ let vec_extend_copy const =
 let vec_extend_copy_shared = vec_extend_copy true
 let vec_extend_copy_mut = vec_extend_copy false
 
+(** Reserve additional Global-vector slots without changing length or dropping moved elements. All
+    layout quantities come from the same checked translation as vector push. *)
+let vec_reserve =
+  {
+    name = [ "Eurydice" ], "vec_reserve";
+    typ =
+      Krml.Helpers.fold_arrow
+        [ TBuf (mk_vec (TBound 0), false); TInt SizeT; TInt SizeT; TInt SizeT; TInt SizeT ]
+        TUnit;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "vector"; "additional"; "element_size"; "element_alignment"; "storage_size" ];
+  }
+
 let vec_observer name const result =
   {
     name = [ "Eurydice" ], name;
@@ -1599,6 +1613,7 @@ let builtin_funcs =
     vec_push_zst;
     vec_extend_copy_shared;
     vec_extend_copy_mut;
+    vec_reserve;
     vec_length;
     vec_capacity;
     vec_set_length;

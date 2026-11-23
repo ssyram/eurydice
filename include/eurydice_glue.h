@@ -801,40 +801,52 @@ static inline Eurydice_vec Eurydice_vec_with_capacity2(size_t capacity,
 #define Eurydice_vec_with_capacity(capacity, size, alignment, stride, T, _)    \
   Eurydice_vec_with_capacity2((capacity), (size), (alignment), (stride))
 
-/* Push moves bytes into one uninitialized slot. Reallocation copies only the
- * initialized prefix and frees old raw storage without invoking destructors.
- * The minimum initial capacity follows RawVec's scalar-size rule. */
+/* Reserve len + additional slots without initializing or dropping any values.
+ * Rust and C byte limits are checked by the allocation helper before copying;
+ * zero-sized types still need the length-overflow check but no allocation. */
+static inline void Eurydice_vec_reserve2(Eurydice_vec *vector,
+                                         size_t additional, size_t element_size,
+                                         size_t element_alignment,
+                                         size_t storage_size) {
+  if (additional > SIZE_MAX - vector->len) {
+    KRML_HOST_EPRINTF("Vec length overflow\n");
+    KRML_HOST_EXIT(255);
+  }
+  size_t required = vector->len + additional;
+  if (element_size == 0 || required <= vector->capacity)
+    return;
+  size_t minimum = element_size == 1 ? 8 : (element_size <= 1024 ? 4 : 1);
+  if (vector->capacity > SIZE_MAX / 2) {
+    KRML_HOST_EPRINTF("Vec capacity overflow\n");
+    KRML_HOST_EXIT(255);
+  }
+  size_t capacity = vector->capacity * 2;
+  if (capacity < required)
+    capacity = required;
+  if (capacity < minimum)
+    capacity = minimum;
+  Eurydice_vec grown = Eurydice_vec_with_capacity2(
+      capacity, element_size, element_alignment, storage_size);
+  if (vector->len != 0)
+    memcpy(grown.ptr, vector->ptr, vector->len * storage_size);
+  if (vector->capacity != 0)
+    EURYDICE_FREE(vector->ptr);
+  grown.len = vector->len;
+  *vector = grown;
+}
+
+#define Eurydice_vec_reserve(vector, additional, size, align, stride, T, _)    \
+  Eurydice_vec_reserve2((vector), (additional), (size), (align), (stride))
+
+/* Push moves one evaluated value after reserving a spare slot. */
 static inline void Eurydice_vec_push2(Eurydice_vec *vector, const void *value,
                                       size_t element_size,
                                       size_t element_alignment,
                                       size_t storage_size) {
-  if (vector->len == SIZE_MAX) {
-    KRML_HOST_EPRINTF("Vec length overflow\n");
-    KRML_HOST_EXIT(255);
-  }
-  if (element_size == 0) {
-    ++vector->len;
-    return;
-  }
-  if (vector->len == vector->capacity) {
-    size_t minimum = element_size == 1 ? 8 : (element_size <= 1024 ? 4 : 1);
-    if (vector->capacity > SIZE_MAX / 2) {
-      KRML_HOST_EPRINTF("Vec capacity overflow\n");
-      KRML_HOST_EXIT(255);
-    }
-    size_t capacity = vector->capacity * 2;
-    if (capacity < minimum)
-      capacity = minimum;
-    Eurydice_vec grown = Eurydice_vec_with_capacity2(
-        capacity, element_size, element_alignment, storage_size);
-    if (vector->len != 0)
-      memcpy(grown.ptr, vector->ptr, vector->len * storage_size);
-    if (vector->capacity != 0)
-      EURYDICE_FREE(vector->ptr);
-    grown.len = vector->len;
-    *vector = grown;
-  }
-  memcpy(vector->ptr + vector->len * storage_size, value, storage_size);
+  Eurydice_vec_reserve2(vector, 1, element_size, element_alignment,
+                        storage_size);
+  if (element_size != 0)
+    memcpy(vector->ptr + vector->len * storage_size, value, storage_size);
   ++vector->len;
 }
 
@@ -864,34 +876,12 @@ static inline void Eurydice_vec_extend_copy2(Eurydice_vec *vector,
                                              size_t element_size,
                                              size_t element_alignment,
                                              size_t storage_size) {
-  if (count > SIZE_MAX - vector->len) {
-    KRML_HOST_EPRINTF("Vec length overflow\n");
-    KRML_HOST_EXIT(255);
-  }
+  Eurydice_vec_reserve2(vector, count, element_size, element_alignment,
+                        storage_size);
   size_t length = vector->len + count;
   if (element_size == 0) {
     vector->len = length;
     return;
-  }
-  if (length > vector->capacity) {
-    size_t minimum = element_size == 1 ? 8 : (element_size <= 1024 ? 4 : 1);
-    if (vector->capacity > SIZE_MAX / 2) {
-      KRML_HOST_EPRINTF("Vec capacity overflow\n");
-      KRML_HOST_EXIT(255);
-    }
-    size_t capacity = vector->capacity * 2;
-    if (capacity < length)
-      capacity = length;
-    if (capacity < minimum)
-      capacity = minimum;
-    Eurydice_vec grown = Eurydice_vec_with_capacity2(
-        capacity, element_size, element_alignment, storage_size);
-    if (vector->len != 0)
-      memcpy(grown.ptr, vector->ptr, vector->len * storage_size);
-    if (vector->capacity != 0)
-      EURYDICE_FREE(vector->ptr);
-    grown.len = vector->len;
-    *vector = grown;
   }
   if (count != 0)
     memcpy(vector->ptr + vector->len * storage_size, source,

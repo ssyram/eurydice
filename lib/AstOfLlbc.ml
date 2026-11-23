@@ -4519,6 +4519,7 @@ let vector_operation env (decl : C.fun_decl) =
         "new";
         "with_capacity";
         "push";
+        "reserve";
         "extend_from_slice";
         "len";
         "capacity";
@@ -4579,12 +4580,12 @@ let vector_definition env (decl : C.fun_decl) operation =
   let receiver = with_type (List.hd inputs) (EBound (List.length inputs - 1)) in
   let body =
     match operation with
-    | "new" | "with_capacity" | "push" | "extend_from_slice" ->
+    | "new" | "with_capacity" | "push" | "reserve" | "extend_from_slice" ->
         if scheme.n <> 0 || scheme.n_cgs <> 0 then
           failwith "Vector construction requires monomorphic Rust layout";
         let rust_element =
           let vector_type =
-            if List.mem operation [ "push"; "extend_from_slice" ] then
+            if List.mem operation [ "push"; "reserve"; "extend_from_slice" ] then
               match
                 decl.signature.inputs
               with
@@ -4661,7 +4662,7 @@ let vector_definition env (decl : C.fun_decl) operation =
           in
           app builtin [ receiver; source; size; alignment; stride ]
         end
-        else if operation = "push" then begin
+        else if List.mem operation [ "push"; "reserve" ] then begin
           let rec unsupported_scalar_layout = function
             | C.TFnDef _ | C.TScalar (C.TInteger (C.Signed I128 | C.Unsigned U128)) -> true
             | C.TArray (item, _, _) | C.TPattern (item, _) -> unsupported_scalar_layout item
@@ -4699,7 +4700,14 @@ let vector_definition env (decl : C.fun_decl) operation =
                 end
             | _ -> false
           in
-          if zero rust_element then
+          if operation = "reserve" then
+            let stride =
+              with_type (TInt SizeT)
+                (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
+            in
+            app Builtin.vec_reserve
+              [ receiver; with_type (TInt SizeT) (EBound 0); size; alignment; stride ]
+          else if zero rust_element then
             app Builtin.vec_push_zst [ receiver ]
           else
             app Builtin.vec_push [ receiver; with_type element (EBound 0); size; alignment ]
@@ -5792,6 +5800,51 @@ let preserve_addressed_globals decls =
       | d -> d)
     decls
 
+(** Emit available type definitions referenced by the translated AST but missing from Charon's
+    ordered groups. Mono opaque containers can hide their element dependencies from that ordering;
+    Eurydice may recover those elements for real layout queries. Follow only referenced types,
+    preserve existing declarations, and mark before recursion to handle recursive references. *)
+let complete_type_declarations env declarations =
+  let known = Hashtbl.create 41 in
+  List.iter
+    (function
+      | K.DType (lid, _, _, _, _) -> Hashtbl.replace known lid ()
+      | _ -> ())
+    declarations;
+  let available = Hashtbl.create 41 in
+  C.TypeDeclId.Map.iter
+    (fun id (decl : C.type_decl) ->
+      Hashtbl.replace available (lid_of_name env decl.item_meta.name) id)
+    env.crate.type_decls;
+  let added = ref [] in
+  let visitor =
+    object (self)
+      inherit [_] Krml.Ast.iter
+
+      method private discover lid =
+        if not (Hashtbl.mem known lid) then begin
+          Hashtbl.add known lid ();
+          match Hashtbl.find_opt available lid with
+          | None -> ()
+          | Some id ->
+              begin match decl_of_id env (C.IdType id) with
+              | None -> ()
+              | Some declaration ->
+                  self#visit_decl () declaration;
+                  added := declaration :: !added
+              end
+        end
+
+      method! visit_TQualified () lid = self#discover lid
+
+      method! visit_TApp () lid arguments =
+        self#discover lid;
+        List.iter (self#visit_typ ()) arguments
+    end
+  in
+  List.iter (visitor#visit_decl ()) declarations;
+  List.rev !added @ declarations
+
 let file_of_crate (crate : Charon.LlbcAst.crate) : Krml.Ast.file =
   Hashtbl.clear constant_storage_types;
   constant_storage_decls := [];
@@ -5864,4 +5917,5 @@ let file_of_crate (crate : Charon.LlbcAst.crate) : Krml.Ast.file =
     }
   in
   let trans_decls = decls_of_declarations env declarations in
+  let trans_decls = complete_type_declarations env trans_decls in
   name, preserve_addressed_globals (List.rev !constant_storage_decls @ trans_decls)
