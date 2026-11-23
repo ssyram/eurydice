@@ -997,6 +997,11 @@ and expression_of_const_generic env (cg : C.constant_expr) =
     Unsupported aggregate kinds are rejected rather than given an invented representation. *)
 and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
   match constant.kind, constant.ty with
+  | CRawMemory [], ty ->
+      begin match empty_memory_constant env [] ty with
+      | Some value -> value
+      | None -> failwith "Empty raw memory requires a known inhabited zero-sized aggregate"
+      end
   | CFnPtr ({ kind = Fun id; generics } as pointer), TFnPtr _ ->
       (* Closed mono function references need no dictionary or generic application. Builtin macros
          can have a different ABI and must not be materialized as native function addresses. *)
@@ -1138,6 +1143,89 @@ and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
       | _ -> expression_of_constant_value env constant.kind
       end
   | _ -> expression_of_constant_value env constant.kind
+
+(** Construct an inhabited value for empty raw memory only from known zero-sized components. Unit,
+    empty arrays, tuples, structs and unions with an inhabited member are supported. Never, opaque
+    layouts, recursive cycles and nonempty raw bytes are not guessed or zero-filled. *)
+and empty_memory_constant env seen ty =
+  if List.mem ty seen then
+    None
+  else
+    let seen = ty :: seen in
+    let all values =
+      List.fold_right
+        (fun value rest ->
+          match value, rest with
+          | Some value, Some rest -> Some (value :: rest)
+          | _ -> None)
+        values (Some [])
+    in
+    let make node = Some (K.with_type (typ_of_ty env ty) node) in
+    match ty with
+    | C.TArray (_, { kind = CInteger count; _ }, _)
+      when Z.equal (Charon.Scalars.get_val count) Z.zero ->
+        Some (expression_of_typed_constant env { C.kind = C.CArray []; ty })
+    | C.TAdt ({ builtin = Some TTuple; _ } as reference) ->
+        let generics = Charon.Substitute.type_decl_ref_generics env.crate.type_decls reference in
+        Option.map
+          (function
+            | [] -> Krml.Helpers.eunit
+            | [ value ] -> value
+            | values -> K.with_type (typ_of_ty env ty) (K.ETuple values))
+          (all (List.map (empty_memory_constant env seen) generics.types))
+    | C.TAdt { id; generics; builtin = None } ->
+        let declaration = env.get_nth_type id in
+        let zero_layout (_, (layout : C.layout)) =
+          match layout.size.chosen with
+          | Some (C.SizeExprConstant { kind = C.CInteger count; _ }) ->
+              Z.equal (Charon.Scalars.get_val count) Z.zero
+          | _ -> false
+        in
+        if declaration.layout = [] || not (List.for_all zero_layout declaration.layout) then
+          None
+        else
+          let field_value (field : C.field) =
+            let ty =
+              C.tsubst
+                (List.map
+                   (fun (constant : C.constant_expr) -> constant.kind)
+                   generics.const_generics)
+                generics.types field.field_ty
+            in
+            empty_memory_constant env seen ty
+          in
+          begin match declaration.kind with
+          | C.Struct fields ->
+              Option.bind
+                (all (List.map field_value fields))
+                (fun values ->
+                  make
+                    (K.EFlat
+                       (List.mapi
+                          (fun index value ->
+                            Some (struct_field_name index (List.nth fields index)), value)
+                          values)))
+          | C.Union fields ->
+              let members =
+                List.filter_map
+                  (fun (index, field) ->
+                    Option.map
+                      (fun value -> Some (struct_field_name index field), value)
+                      (field_value field))
+                  (List.mapi (fun index field -> index, field) fields)
+              in
+              (* A direct unit member can be erased later; prefer an addressable aggregate
+                 member so an empty array keeps its designated initializer. *)
+              let stored, units =
+                List.partition (fun (_, value) -> value.K.typ <> K.TUnit) members
+              in
+              begin match stored @ units with
+              | member :: _ -> make (K.EFlat [ member ])
+              | [] -> None
+              end
+          | _ -> None
+          end
+    | _ -> None
 
 (** Aggregate constants need addressable static storage. Scalar and string constants keep the
     existing inline path so ordinary generated output is unchanged. *)
@@ -1518,7 +1606,7 @@ and expression_of_projection_operand (env : env) (operand : C.operand) : K.expr 
   | Constant { kind = CVar var; _ } -> expression_of_cg_var_id env (C.expect_free_var var)
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
       expression_of_typed_constant env constant
-  | Constant ({ kind = CFnPtr _ | CCast _ | CRef _; _ } as constant) ->
+  | Constant ({ kind = CFnPtr _ | CCast _ | CRef _ | CRawMemory []; _ } as constant) ->
       expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
@@ -2572,7 +2660,8 @@ let expression_of_operand (env : env) (op : C.operand) : K.expr =
       expression_of_typed_constant env constant
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
       expression_of_typed_constant env constant
-  | Constant ({ kind = CRef _; _ } as constant) -> expression_of_typed_constant env constant
+  | Constant ({ kind = CRef _ | CRawMemory []; _ } as constant) ->
+      expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
 let is_str env var_id =
