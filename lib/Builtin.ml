@@ -864,6 +864,29 @@ let vec_push_zst =
     arg_names = [ "vector" ];
   }
 
+(** Clone a structurally Copy slice into spare vector storage. Other Clone implementations must
+    retain their Rust behavior and are rejected by the caller, not replaced with byte copies. *)
+let vec_extend_copy const =
+  {
+    name = [ "Eurydice" ], "vec_extend_copy" ^ suffix_of_const const;
+    typ =
+      Krml.Helpers.fold_arrow
+        [
+          TBuf (mk_vec (TBound 0), false);
+          mk_slice ~const (TBound 0);
+          TInt SizeT;
+          TInt SizeT;
+          TInt SizeT;
+        ]
+        TUnit;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "vector"; "source"; "element_size"; "element_alignment"; "storage_size" ];
+  }
+
+let vec_extend_copy_shared = vec_extend_copy true
+let vec_extend_copy_mut = vec_extend_copy false
+
 let vec_observer name const result =
   {
     name = [ "Eurydice" ], name;
@@ -1574,6 +1597,8 @@ let builtin_funcs =
     vec_with_capacity;
     vec_push;
     vec_push_zst;
+    vec_extend_copy_shared;
+    vec_extend_copy_mut;
     vec_length;
     vec_capacity;
     vec_set_length;

@@ -4519,6 +4519,7 @@ let vector_operation env (decl : C.fun_decl) =
         "new";
         "with_capacity";
         "push";
+        "extend_from_slice";
         "len";
         "capacity";
         "is_empty";
@@ -4566,6 +4567,8 @@ let vector_definition env (decl : C.fun_decl) operation =
     | _, [ TBuf (TApp (lid, [ t ]), _) ] when lid = Builtin.vec -> t
     | TUnit, [ TBuf (TApp (lid, [ t ]), false); TInt SizeT ] when lid = Builtin.vec -> t
     | TUnit, [ TBuf (TApp (lid, [ t ]), false); value ] when lid = Builtin.vec && value = t -> t
+    | TUnit, [ TBuf (TApp (lid, [ t ]), false); TApp (slice, [ item; TInt SizeT ]) ]
+      when lid = Builtin.vec && is_dst_ref slice && item = t -> t
     | _ -> failwith "Unsupported vector observer signature"
   in
   let app builtin arguments =
@@ -4576,12 +4579,12 @@ let vector_definition env (decl : C.fun_decl) operation =
   let receiver = with_type (List.hd inputs) (EBound (List.length inputs - 1)) in
   let body =
     match operation with
-    | "new" | "with_capacity" | "push" ->
+    | "new" | "with_capacity" | "push" | "extend_from_slice" ->
         if scheme.n <> 0 || scheme.n_cgs <> 0 then
           failwith "Vector construction requires monomorphic Rust layout";
         let rust_element =
           let vector_type =
-            if operation = "push" then
+            if List.mem operation [ "push"; "extend_from_slice" ] then
               match
                 decl.signature.inputs
               with
@@ -4632,7 +4635,33 @@ let vector_definition env (decl : C.fun_decl) operation =
         in
         let size = query Builtin.sizeof (fun layout -> layout.C.size) rust_element in
         let alignment = query Builtin.alignof (fun layout -> layout.C.align) rust_element in
-        if operation = "push" then begin
+        if operation = "extend_from_slice" then begin
+          (* Bytewise cloning is valid only for structurally Copy representations. In
+             particular, never shallow-copy an owned ADT with an arbitrary Clone impl. *)
+          let rec copy_layout = function
+            | C.TScalar (C.TInteger (C.Signed I128 | C.Unsigned U128)) -> false
+            | C.TScalar _ | C.TRef (_, _, C.RShared) | C.TRawPtr _ | C.TFnPtr _ -> true
+            | C.TArray (item, _, _) | C.TPattern (item, _) -> copy_layout item
+            | C.TAdt ({ builtin = Some C.TTuple; _ } as tref) ->
+                let args = Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref in
+                List.for_all copy_layout args.types
+            | _ -> false
+          in
+          if not (copy_layout rust_element) then
+            failwith "Vector slice extension requires structurally Copy element layout";
+          let source = with_type (List.nth inputs 1) (EBound 0) in
+          let stride =
+            with_type (TInt SizeT)
+              (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
+          in
+          let builtin =
+            match source.typ with
+            | TApp (lid, _) when lid = Builtin.dst_ref_shared -> Builtin.vec_extend_copy_shared
+            | _ -> Builtin.vec_extend_copy_mut
+          in
+          app builtin [ receiver; source; size; alignment; stride ]
+        end
+        else if operation = "push" then begin
           let rec unsupported_scalar_layout = function
             | C.TFnDef _ | C.TScalar (C.TInteger (C.Signed I128 | C.Unsigned U128)) -> true
             | C.TArray (item, _, _) | C.TPattern (item, _) -> unsupported_scalar_layout item

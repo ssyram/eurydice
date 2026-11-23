@@ -855,6 +855,59 @@ static inline void Eurydice_vec_push_zst2(Eurydice_vec *vector) {
                        sizeof(eurydice_pushed_value));                         \
   } while (0)
 #define Eurydice_vec_push_zst(vector, T, _) Eurydice_vec_push_zst2((vector))
+
+/* Extend only structurally Copy slices; safe Rust guarantees source does not
+ * alias this mutable vector. Check lengths before allocation or pointer math.
+ * Growth moves the initialized prefix and never runs element destructors. */
+static inline void Eurydice_vec_extend_copy2(Eurydice_vec *vector,
+                                             const void *source, size_t count,
+                                             size_t element_size,
+                                             size_t element_alignment,
+                                             size_t storage_size) {
+  if (count > SIZE_MAX - vector->len) {
+    KRML_HOST_EPRINTF("Vec length overflow\n");
+    KRML_HOST_EXIT(255);
+  }
+  size_t length = vector->len + count;
+  if (element_size == 0) {
+    vector->len = length;
+    return;
+  }
+  if (length > vector->capacity) {
+    size_t minimum = element_size == 1 ? 8 : (element_size <= 1024 ? 4 : 1);
+    if (vector->capacity > SIZE_MAX / 2) {
+      KRML_HOST_EPRINTF("Vec capacity overflow\n");
+      KRML_HOST_EXIT(255);
+    }
+    size_t capacity = vector->capacity * 2;
+    if (capacity < length)
+      capacity = length;
+    if (capacity < minimum)
+      capacity = minimum;
+    Eurydice_vec grown = Eurydice_vec_with_capacity2(
+        capacity, element_size, element_alignment, storage_size);
+    if (vector->len != 0)
+      memcpy(grown.ptr, vector->ptr, vector->len * storage_size);
+    if (vector->capacity != 0)
+      EURYDICE_FREE(vector->ptr);
+    grown.len = vector->len;
+    *vector = grown;
+  }
+  if (count != 0)
+    memcpy(vector->ptr + vector->len * storage_size, source,
+           count * storage_size);
+  vector->len = length;
+}
+
+#define Eurydice_vec_extend_copy_shared(vector, source, size, align, stride,   \
+                                        T, _)                                  \
+  do {                                                                         \
+    __typeof__(source) eurydice_copy_source = (source);                        \
+    Eurydice_vec_extend_copy2((vector), eurydice_copy_source.ptr,              \
+                              eurydice_copy_source.meta, (size), (align),      \
+                              (stride));                                       \
+  } while (0)
+#define Eurydice_vec_extend_copy_mut Eurydice_vec_extend_copy_shared
 #define Eurydice_vec_length(v, T, _) ((v)->len)
 #define Eurydice_vec_capacity(v, element_size, T, _)                           \
   ((element_size) == 0 ? SIZE_MAX : (v)->capacity)
