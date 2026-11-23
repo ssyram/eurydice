@@ -581,6 +581,16 @@ let public_function_roots = ref Krml.Idents.LidSet.empty
 let constant_storage_types = Hashtbl.create 17
 let constant_storage_decls = ref []
 
+(* Foreign linkage statics denote a symbol address, not an object holding that address. *)
+let extern_symbol_constant (constant : C.constant_expr) =
+  match constant.kind with
+  | C.CCast ({ kind = C.CExternSymbol name; _ }, C.CastTransmute destination)
+    when destination = constant.ty -> Some name
+  | _ -> None
+
+(* Native optional function declarations, shared by all value reads within one crate. *)
+let weak_symbol_functions = Hashtbl.create 7
+
 (* Given the result type, const generics, and type arguments, return the original type such that
    After applying the const generics and type arguments, we get the result type.
 *)
@@ -1014,6 +1024,54 @@ and expression_of_const_generic env (cg : C.constant_expr) =
     Unsupported aggregate kinds are rejected rather than given an invented representation. *)
 and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
   match constant.kind, constant.ty with
+  | CCast ({ kind = CExternSymbol symbol; _ }, CastTransmute destination), TAdt option
+    when destination = constant.ty
+         && (env.get_nth_type option.id).item_meta.lang_item = Some C.RustcLangItemOption ->
+      let arguments = Charon.Substitute.type_decl_ref_generics env.crate.type_decls option in
+      let signature =
+        match arguments.types with
+        | [ (TFnPtr signature as ty) ]
+          when signature.binder_value.abi = C.AbiC && not signature.binder_value.is_variadic ->
+            typ_of_ty env ty
+        | _ -> failwith "External symbol constants require Option<non-variadic extern C fn>"
+      in
+      let generic =
+        object
+          inherit [_] K.reduce
+          method private zero = false
+          method private plus = ( || )
+          method! visit_TBound _ _ = true
+          method! visit_CgVar _ _ = true
+        end
+      in
+      if generic#visit_typ () signature then
+        failwith "External symbol constants require a closed function signature";
+      let key = symbol, signature in
+      let name =
+        match Hashtbl.find_opt weak_symbol_functions key with
+        | Some name -> name
+        | None ->
+            let name =
+              ( [ "Eurydice"; "extern_symbol" ],
+                "weak_" ^ Digest.to_hex (Digest.string (Marshal.to_string key [])) )
+            in
+            Hashtbl.add weak_symbol_functions key name;
+            name
+      in
+      let pointer = K.with_type signature (K.EQualified name) in
+      let erased = K.TArrow (K.TUnit, K.TUnit) in
+      let address = K.with_type erased (K.ECast (pointer, erased)) in
+      let null = K.with_type erased K.EBufNull in
+      let absent =
+        K.with_type K.TBool
+          (K.EApp (Builtin.expr_of_builtin Builtin.function_pointer_equal, [ address; null ]))
+      in
+      let output = typ_of_ty env constant.ty in
+      K.with_type output
+        (K.EIfThenElse
+           ( absent,
+             K.with_type output (K.ECons ("None", [])),
+             K.with_type output (K.ECons ("Some", [ pointer ])) ))
   | CRawMemory (_ :: _ as bytes), TAdt reference
     when (env.get_nth_type reference.id).item_meta.lang_item = Some C.RustcLangItemMaybeUninit
          && List.for_all (( = ) C.Uninit) bytes ->
@@ -1089,6 +1147,7 @@ and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
       let global = env.get_nth_global id in
       if
         Option.is_some (Charon.GAstUtils.init_fun_id_of_global global)
+        || Option.is_some (extern_symbol_constant global.value)
         || erase_cast_regions target <> erase_cast_regions global.ty
       then
         failwith "Constant pointer requires directly addressable matching global storage";
@@ -1145,6 +1204,7 @@ and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
       let global = env.get_nth_global id in
       if
         Option.is_some (Charon.GAstUtils.init_fun_id_of_global global)
+        || Option.is_some (extern_symbol_constant global.value)
         || erase_cast_regions target <> erase_cast_regions global.ty
       then
         failwith "Constant reference requires directly addressable matching global storage";
@@ -1439,6 +1499,11 @@ let rec expression_of_place ?(addressable = false) (env : env) (p : C.place) : K
   | PlaceLocal var_id ->
       let i, t = lookup env var_id in
       K.(with_type t (EBound i))
+  | PlaceGlobal { id; _ } when Option.is_some (extern_symbol_constant (env.get_nth_global id).value)
+    ->
+      if addressable then
+        failwith "Taking the address of a linkage-static value is not supported";
+      expression_of_typed_constant env (env.get_nth_global id).value
   | PlaceGlobal { id; _ }
     when Option.is_none (Charon.GAstUtils.init_fun_id_of_global (env.get_nth_global id)) ->
       let global = env.get_nth_global id in
@@ -6754,6 +6819,11 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
                        name,
                        arg_binders,
                        body ))))
+  | IdGlobal id when Option.is_some (extern_symbol_constant (env.get_nth_global id).value) ->
+      (* No object exists at the Rust declaration's nominal Option type. Rebuild its value from
+         the optional native function address at each read, rather than loading function bytes. *)
+      ignore (expression_of_typed_constant env (env.get_nth_global id).value);
+      None
   | IdGlobal id when Option.is_none (Charon.GAstUtils.init_fun_id_of_global (env.get_nth_global id))
     ->
       (* Evaluated globals retain the storage mutability of their original declaration. *)
@@ -7111,6 +7181,7 @@ let complete_type_declarations env declarations =
   List.rev !added @ declarations
 
 let file_of_crate (crate : Charon.LlbcAst.crate) : Krml.Ast.file =
+  Hashtbl.clear weak_symbol_functions;
   Hashtbl.clear constant_storage_types;
   constant_storage_decls := [];
   let crate = disambiguate_constructor_names crate in
@@ -7182,5 +7253,21 @@ let file_of_crate (crate : Charon.LlbcAst.crate) : Krml.Ast.file =
     }
   in
   let trans_decls = decls_of_declarations env declarations in
+  let weak_symbols =
+    Hashtbl.fold
+      (fun (symbol, signature) name declarations ->
+        K.DExternal
+          ( None,
+            [ Private; Krml.Common.CWeak; Krml.Common.CLinkName symbol ],
+            0,
+            0,
+            name,
+            signature,
+            [] )
+        :: declarations)
+      weak_symbol_functions []
+    |> List.sort (fun left right -> compare (K.lid_of_decl left) (K.lid_of_decl right))
+  in
+  let trans_decls = weak_symbols @ trans_decls in
   let trans_decls = complete_type_declarations env trans_decls in
   name, preserve_addressed_globals (List.rev !constant_storage_decls @ trans_decls)
