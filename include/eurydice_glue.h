@@ -871,6 +871,18 @@ static inline Eurydice_vec Eurydice_vec_empty2(size_t element_size,
 #define Eurydice_vec_empty(size, alignment, T, _)                              \
   Eurydice_vec_empty2((size), (alignment))
 
+/* Release a Global vector's backing allocation after its elements have been
+ * destroyed. The translator supplies Rust's non-ZST fact; empty capacity and
+ * ZST dangling pointers must never reach the allocation hook. */
+static inline void Eurydice_vec_free_storage2(Eurydice_vec *vector,
+                                              bool has_storage) {
+  if (has_storage && vector->capacity != 0)
+    EURYDICE_FREE(vector->ptr);
+}
+
+#define Eurydice_vec_free_storage(vector, has_storage, T, _)                   \
+  Eurydice_vec_free_storage2((vector), (has_storage))
+
 /* Allocate uninitialized spare capacity; length remains zero. Rust ZSTs and
  * zero capacity use aligned dangling pointers and perform no allocation.
  * Check both the Rust byte bound and translated C storage before multiplying;

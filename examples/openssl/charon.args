@@ -276,3 +276,5 @@
 --include=core::default
 --include=core::str::lossy
 --desugar-drops
+--include=alloc::vec::Vec
+--include=alloc::vec::_::drop

@@ -4938,6 +4938,199 @@ let vector_operation env (decl : C.fun_decl) =
         else
           None
 
+(** Identify Global-vector element and full destructors without matching an instantiated symbol.
+    Other allocators and unrelated Drop implementations keep their original translation path. *)
+let vector_destructor_operation env (decl : C.fun_decl) =
+  let name =
+    match List.rev decl.item_meta.name with
+    | C.PeInstantiated _ :: rest -> List.rev rest
+    | _ -> decl.item_meta.name
+  in
+  let matches pattern =
+    match decl.body with
+    | C.StructuredBody _ ->
+        Charon.NameMatcher.match_name env.name_ctx RustNames.config
+          (Charon.NameMatcher.parse_pattern pattern)
+          name
+    | _ -> false
+  in
+  if
+    matches "alloc::vec::{core::ops::drop::Drop<alloc::vec::Vec<@T, alloc::alloc::Global>>}::drop"
+    || matches "alloc::vec::{core::ops::drop::Drop<alloc::vec::Vec<@T>>}::drop"
+  then
+    Some false
+  else if
+    matches
+      "alloc::vec::Vec::{core::marker::Destruct<alloc::vec::Vec<@T, \
+       alloc::alloc::Global>>}::drop_glue"
+    || matches "alloc::vec::Vec::{core::marker::Destruct<alloc::vec::Vec<@T>>}::drop_glue"
+  then
+    Some true
+  else
+    None
+
+(** Bridge a closed Global-vector destructor to the existing runtime layout. Element destruction
+    uses the extracted Rust slice drop implementation; full glue additionally frees the backing
+    allocation through EURYDICE_FREE. Missing targets, unknown ZST layout, generic dictionaries or
+    incompatible signatures fail explicitly instead of discarding custom destructors. *)
+let vector_destructor_definition env (decl : C.fun_decl) full =
+  let env = { env with generic_params = decl.generics } in
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  if scheme.n <> 0 || scheme.n_cgs <> 0 || output <> K.TUnit then
+    failwith "Vector destruction requires a closed unit-returning signature";
+  let rust_vector, rust_element, input =
+    match decl.signature.inputs, inputs with
+    | [ C.TRef (_, (C.TAdt reference as vector), C.RMut) ], [ input ] ->
+        let arguments = Charon.Substitute.type_decl_ref_generics env.crate.type_decls reference in
+        vector, List.hd arguments.types, input
+    | _ -> failwith "Vector destruction requires a mutable vector receiver"
+  in
+  let element = typ_of_ty env rust_element in
+  let rec has_storage = function
+    | C.TScalar _ | C.TRef _ | C.TRawPtr _ | C.TFnPtr _ -> true
+    | C.TFnDef _ -> false
+    | C.TArray (element, { kind = C.CInteger count; _ }, _) ->
+        (not (Z.equal (Charon.Scalars.get_val count) Z.zero)) && has_storage element
+    | C.TPattern (ty, _) -> has_storage ty
+    | C.TAdt ({ builtin = Some C.TTuple; _ } as reference) ->
+        let arguments = Charon.Substitute.type_decl_ref_generics env.crate.type_decls reference in
+        List.exists has_storage arguments.types
+    | C.TAdt { id; _ } ->
+        let sizes =
+          List.map
+            (fun (_, (layout : C.layout)) ->
+              match layout.size.chosen with
+              | Some (C.SizeExprConstant { kind = C.CInteger count; _ }) ->
+                  not (Z.equal (Charon.Scalars.get_val count) Z.zero)
+              | _ -> failwith "Missing Rust vector element storage layout")
+            (env.get_nth_type id).layout
+        in
+        begin match sizes with
+        | size :: rest when List.for_all (( = ) size) rest -> size
+        | _ -> failwith "Missing or target-dependent vector ZST classification"
+        end
+    | _ -> failwith "Unsupported Rust vector element storage layout"
+  in
+  let has_storage = has_storage rust_element in
+  if input <> K.TBuf (Builtin.mk_vec element, false) then
+    failwith "Vector destructor does not use Eurydice vector storage";
+  let receiver = K.with_type input (K.EBound 0) in
+  let app builtin result arguments =
+    let function_ = Builtin.expr_of_builtin_t builtin [ element ] in
+    K.with_type result (K.EApp (function_, arguments))
+  in
+  let find_target predicate =
+    let candidates =
+      C.FunDeclId.Map.to_list env.crate.fun_decls
+      |> List.filter_map (fun (_, target) ->
+          if predicate target then
+            Some target
+          else
+            None)
+    in
+    match candidates with
+    | [ target ] -> target
+    | _ -> failwith "Missing or ambiguous extracted vector destruction target"
+  in
+  let call target arguments =
+    let target_scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl target) in
+    let result, parameters = Krml.Helpers.flatten_arrow signature in
+    if
+      target_scheme.n <> 0 || target_scheme.n_cgs <> 0 || result <> K.TUnit
+      || parameters <> List.map (fun value -> value.K.typ) arguments
+    then
+      failwith "Incompatible extracted vector destruction signature";
+    let function_ = K.with_type signature (K.EQualified (lid_of_name env target.item_meta.name)) in
+    K.with_type K.TUnit (K.EApp (function_, arguments))
+  in
+  let body =
+    if full then begin
+      let target =
+        find_target (fun target ->
+            vector_destructor_operation env target = Some false
+            &&
+            match target.C.signature.inputs with
+            | [ C.TRef (_, ty, C.RMut) ] -> erase_cast_regions ty = erase_cast_regions rust_vector
+            | _ -> false)
+      in
+      let release =
+        app Builtin.vec_free_storage K.TUnit [ receiver; K.with_type K.TBool (K.EBool has_storage) ]
+      in
+      K.with_type K.TUnit (K.ESequence [ call target [ receiver ]; release ])
+    end
+    else
+      let target =
+        find_target (fun target ->
+            let matches =
+              Charon.NameMatcher.match_name env.name_ctx RustNames.config
+                (Charon.NameMatcher.parse_pattern "core::ptr::drop_in_place")
+                (pure_c_name target.C.item_meta.name)
+            in
+            matches
+            &&
+            match target.signature.inputs with
+            | [ C.TRawPtr (C.TSlice (ty, _), C.RMut) ] ->
+                erase_cast_regions ty = erase_cast_regions rust_element
+            | _ -> false)
+      in
+      let length = app Builtin.vec_length (K.TInt SizeT) [ receiver ] in
+      if has_storage then
+        let pointer = app Builtin.vec_data_mut (K.TBuf (element, false)) [ receiver ] in
+        let slice = Builtin.dst_new ~const:false ~len:length ~ptr:pointer element in
+        call target [ slice ]
+      else
+        (* Rust's aligned dangling ZST pointer does not back an array of C dummy
+           objects. Reuse one valid local representation for each logical element,
+           avoiding pointer arithmetic and loads through that dangling pointer. *)
+        let initial =
+          match empty_memory_constant env [] rust_element with
+          | Some value -> value
+          | None -> failwith "Unsupported inhabited zero-sized vector element"
+        in
+        let dummy_binder, dummy = Krml.Helpers.mk_binding ~mut:true "zst_value" element in
+        let count_binder, count = Krml.Helpers.mk_binding ~mut:true "remaining" (K.TInt SizeT) in
+        let constant value = K.with_type (K.TInt SizeT) (K.EConstant (SizeT, value)) in
+        let pointer = K.with_type (K.TBuf (element, false)) (K.EAddrOf dummy) in
+        let slice = Builtin.dst_new ~const:false ~len:(constant "1") ~ptr:pointer element in
+        let condition =
+          K.with_type K.TBool
+            (K.EApp (Krml.Helpers.mk_op Neq (K.TInt SizeT), [ count; constant "0" ]))
+        in
+        let decrement =
+          K.with_type K.TUnit
+            (K.EAssign
+               ( count,
+                 K.with_type (K.TInt SizeT)
+                   (K.EApp (Krml.Helpers.mk_op Sub (K.TInt SizeT), [ count; constant "1" ])) ))
+        in
+        Krml.Helpers.nest
+          [
+            dummy_binder, K.with_type element K.EAny;
+            count_binder, K.with_type (K.TInt SizeT) K.EAny;
+          ]
+          K.TUnit
+          (K.with_type K.TUnit
+             (K.ESequence
+                [
+                  K.with_type K.TUnit (K.EAssign (dummy, initial));
+                  K.with_type K.TUnit (K.EAssign (count, length));
+                  K.with_type K.TUnit
+                    (K.EWhile
+                       ( condition,
+                         K.with_type K.TUnit (K.ESequence [ call target [ slice ]; decrement ]) ));
+                ]))
+  in
+  K.DFunction
+    ( None,
+      flags_of_meta decl.item_meta,
+      0,
+      0,
+      K.TUnit,
+      lid_of_name env decl.item_meta.name,
+      [ Krml.Helpers.fresh_binder "vector" input ],
+      body )
+
 (** Emit supported Global vector methods using the existing runtime representation. Allocation and
     moves require known monomorphic layouts; observers support polymorphic elements too. Missing
     layouts and unimplemented Clone behavior are rejected, never guessed or shallow-copied. *)
@@ -6002,6 +6195,11 @@ let repeat_u16_definition env (decl : C.fun_decl) =
 
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
+  | IdFun id when Option.is_some (vector_destructor_operation env (env.get_nth_function id)) ->
+      let declaration = env.get_nth_function id in
+      Some
+        (vector_destructor_definition env declaration
+           (Option.get (vector_destructor_operation env declaration)))
   | IdFun id
     when Charon.NameMatcher.match_name env.name_ctx RustNames.config
            (Charon.NameMatcher.parse_pattern "core::num::_::repeat_u16")

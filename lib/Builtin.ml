@@ -870,6 +870,17 @@ let vec_failed =
     arg_names = [ "v" ];
   }
 
+(** Release only the backing allocation after element destruction. Rust ZST and zero-capacity
+    vectors have dangling storage that must not be passed to the allocator's free hook. *)
+let vec_free_storage =
+  {
+    name = [ "Eurydice" ], "vec_free_storage";
+    typ = Krml.Helpers.fold_arrow [ TBuf (mk_vec (TBound 0), false); TBool ] TUnit;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "vector"; "has_storage" ];
+  }
+
 (** Nonallocating operations on the existing erased vector representation. Layout values for
     construction come from Rust; accessors do not inspect or copy any element. *)
 let vec_empty =
@@ -1772,6 +1783,7 @@ let builtin_funcs =
     vec_overflows;
     vec_failed;
     vec_empty;
+    vec_free_storage;
     vec_with_capacity;
     vec_push;
     vec_push_zst;
