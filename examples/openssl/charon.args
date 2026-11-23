@@ -281,3 +281,9 @@
 --include=alloc::vec::Vec
 --include=alloc::vec::_::drop
 --include=core::mem::drop
+--include=std::sync::once_lock
+--include=std::sync::once
+--include=core::cell::_::set
+--include=core::cell::_::replace
+--include=core::cell::_::get_mut
+--include=core::sync::atomic::_::get_mut
