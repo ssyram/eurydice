@@ -4518,6 +4518,7 @@ let vector_operation env (decl : C.fun_decl) =
       [
         "new";
         "with_capacity";
+        "push";
         "len";
         "capacity";
         "is_empty";
@@ -4564,6 +4565,7 @@ let vector_definition env (decl : C.fun_decl) operation =
     | TApp (lid, [ t ]), [ TInt SizeT ] when lid = Builtin.vec -> t
     | _, [ TBuf (TApp (lid, [ t ]), _) ] when lid = Builtin.vec -> t
     | TUnit, [ TBuf (TApp (lid, [ t ]), false); TInt SizeT ] when lid = Builtin.vec -> t
+    | TUnit, [ TBuf (TApp (lid, [ t ]), false); value ] when lid = Builtin.vec && value = t -> t
     | _ -> failwith "Unsupported vector observer signature"
   in
   let app builtin arguments =
@@ -4574,11 +4576,21 @@ let vector_definition env (decl : C.fun_decl) operation =
   let receiver = with_type (List.hd inputs) (EBound (List.length inputs - 1)) in
   let body =
     match operation with
-    | "new" | "with_capacity" ->
+    | "new" | "with_capacity" | "push" ->
         if scheme.n <> 0 || scheme.n_cgs <> 0 then
           failwith "Vector construction requires monomorphic Rust layout";
         let rust_element =
-          match decl.signature.output with
+          let vector_type =
+            if operation = "push" then
+              match
+                decl.signature.inputs
+              with
+              | C.TRef (_, ty, _) :: _ -> ty
+              | _ -> failwith "Expected mutable vector receiver"
+            else
+              decl.signature.output
+          in
+          match vector_type with
           | C.TAdt tref ->
               let generics = Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref in
               List.hd generics.types
@@ -4620,7 +4632,50 @@ let vector_definition env (decl : C.fun_decl) operation =
         in
         let size = query Builtin.sizeof (fun layout -> layout.C.size) rust_element in
         let alignment = query Builtin.alignof (fun layout -> layout.C.align) rust_element in
-        if operation = "new" then
+        if operation = "push" then begin
+          let rec unsupported_scalar_layout = function
+            | C.TFnDef _ | C.TScalar (C.TInteger (C.Signed I128 | C.Unsigned U128)) -> true
+            | C.TArray (item, _, _) | C.TPattern (item, _) -> unsupported_scalar_layout item
+            | C.TAdt ({ builtin = Some C.TTuple; _ } as tref) ->
+                let args = Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref in
+                List.exists unsupported_scalar_layout args.types
+            | _ -> false
+          in
+          if unsupported_scalar_layout rust_element then
+            failwith "Vector push requires supported function-item and scalar layout";
+          let rec zero = function
+            | C.TArray (item, length, _) ->
+                (match length.kind with
+                  | C.CInteger value -> Z.equal (Charon.Scalars.get_val value) Z.zero
+                  | _ -> false)
+                || zero item
+            | C.TPattern (item, _) -> zero item
+            | C.TAdt ({ builtin = Some C.TTuple; _ } as tref) ->
+                let args = Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref in
+                List.for_all zero args.types
+            | C.TAdt { id; builtin = None; _ } ->
+                let sizes =
+                  List.map
+                    (fun (_, layout) -> layout_value layout.C.size)
+                    (env.get_nth_type id).layout
+                in
+                begin match sizes with
+                | Some { node = EConstant (_, "0"); _ } :: rest ->
+                    List.for_all
+                      (function
+                        | Some { node = EConstant (_, "0"); _ } -> true
+                        | _ -> false)
+                      rest
+                | _ -> false
+                end
+            | _ -> false
+          in
+          if zero rust_element then
+            app Builtin.vec_push_zst [ receiver ]
+          else
+            app Builtin.vec_push [ receiver; with_type element (EBound 0); size; alignment ]
+        end
+        else if operation = "new" then
           app Builtin.vec_empty [ size; alignment ]
         else begin
           (* Restrict allocated elements to representations whose C stride preserves Rust

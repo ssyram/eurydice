@@ -839,6 +839,31 @@ let vec_with_capacity =
     arg_names = [ "capacity"; "element_size"; "element_alignment"; "storage_size" ];
   }
 
+(** Move one evaluated value into a Global vector, growing raw storage without dropping moved
+    elements. The runtime macro takes a local copy once before growth can invalidate old storage. *)
+let vec_push =
+  {
+    name = [ "Eurydice" ], "vec_push";
+    typ =
+      Krml.Helpers.fold_arrow
+        [ TBuf (mk_vec (TBound 0), false); TBound 0; TInt SizeT; TInt SizeT ]
+        TUnit;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "vector"; "value"; "element_size"; "element_alignment" ];
+  }
+
+(** Move a zero-sized value by changing length only; the already-evaluated value needs no storage.
+*)
+let vec_push_zst =
+  {
+    name = [ "Eurydice" ], "vec_push_zst";
+    typ = Krml.Helpers.fold_arrow [ TBuf (mk_vec (TBound 0), false) ] TUnit;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "vector" ];
+  }
+
 let vec_observer name const result =
   {
     name = [ "Eurydice" ], name;
@@ -1547,6 +1572,8 @@ let builtin_funcs =
     vec_failed;
     vec_empty;
     vec_with_capacity;
+    vec_push;
+    vec_push_zst;
     vec_length;
     vec_capacity;
     vec_set_length;

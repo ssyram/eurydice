@@ -708,6 +708,10 @@ typedef void *core_fmt_Formatter_____;
 #define EURYDICE_REALLOC realloc
 #endif
 
+#ifndef EURYDICE_FREE
+#define EURYDICE_FREE free
+#endif
+
 static inline char *malloc_and_init(size_t sz, char *init) {
   char *ptr = (char *)EURYDICE_MALLOC(sz);
   if (ptr != NULL)
@@ -796,6 +800,61 @@ static inline Eurydice_vec Eurydice_vec_with_capacity2(size_t capacity,
 
 #define Eurydice_vec_with_capacity(capacity, size, alignment, stride, T, _)    \
   Eurydice_vec_with_capacity2((capacity), (size), (alignment), (stride))
+
+/* Push moves bytes into one uninitialized slot. Reallocation copies only the
+ * initialized prefix and frees old raw storage without invoking destructors.
+ * The minimum initial capacity follows RawVec's scalar-size rule. */
+static inline void Eurydice_vec_push2(Eurydice_vec *vector, const void *value,
+                                      size_t element_size,
+                                      size_t element_alignment,
+                                      size_t storage_size) {
+  if (vector->len == SIZE_MAX) {
+    KRML_HOST_EPRINTF("Vec length overflow\n");
+    KRML_HOST_EXIT(255);
+  }
+  if (element_size == 0) {
+    ++vector->len;
+    return;
+  }
+  if (vector->len == vector->capacity) {
+    size_t minimum = element_size == 1 ? 8 : (element_size <= 1024 ? 4 : 1);
+    if (vector->capacity > SIZE_MAX / 2) {
+      KRML_HOST_EPRINTF("Vec capacity overflow\n");
+      KRML_HOST_EXIT(255);
+    }
+    size_t capacity = vector->capacity * 2;
+    if (capacity < minimum)
+      capacity = minimum;
+    Eurydice_vec grown = Eurydice_vec_with_capacity2(
+        capacity, element_size, element_alignment, storage_size);
+    if (vector->len != 0)
+      memcpy(grown.ptr, vector->ptr, vector->len * storage_size);
+    if (vector->capacity != 0)
+      EURYDICE_FREE(vector->ptr);
+    grown.len = vector->len;
+    *vector = grown;
+  }
+  memcpy(vector->ptr + vector->len * storage_size, value, storage_size);
+  ++vector->len;
+}
+
+static inline void Eurydice_vec_push_zst2(Eurydice_vec *vector) {
+  if (vector->len == SIZE_MAX) {
+    KRML_HOST_EPRINTF("Vec length overflow\n");
+    KRML_HOST_EXIT(255);
+  }
+  ++vector->len;
+}
+
+/* The temporary accepts arbitrary expressions, including returned structs,
+ * without taking their address as an lvalue or evaluating them twice. */
+#define Eurydice_vec_push(vector, value, size, alignment, T, _)                \
+  do {                                                                         \
+    __typeof__(value) eurydice_pushed_value = (value);                         \
+    Eurydice_vec_push2((vector), &eurydice_pushed_value, (size), (alignment),  \
+                       sizeof(eurydice_pushed_value));                         \
+  } while (0)
+#define Eurydice_vec_push_zst(vector, T, _) Eurydice_vec_push_zst2((vector))
 #define Eurydice_vec_length(v, T, _) ((v)->len)
 #define Eurydice_vec_capacity(v, element_size, T, _)                           \
   ((element_size) == 0 ? SIZE_MAX : (v)->capacity)
