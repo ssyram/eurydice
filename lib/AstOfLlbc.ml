@@ -1158,6 +1158,139 @@ and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
           end
       | _ -> failwith "MaybeUninit constant requires its extracted union definition"
       end
+  | CRawMemory (_ :: _ as bytes), TAdt reference
+    when (env.get_nth_type reference.id).item_meta.lang_item = Some C.RustcLangItemMaybeUninit
+         && List.for_all
+              (function
+                | C.Value _ -> true
+                | _ -> false)
+              bytes ->
+      (* CTFE need not remember a union's active field. Reconstruct only integer storage and
+         transparent standard wrappers, never reinterpret arbitrary aggregate layouts or pointers. *)
+      let target =
+        match env.crate.target_information with
+        | (_, target) :: rest
+          when List.for_all
+                 (fun (_, (other : C.target_info)) ->
+                   other.target_pointer_size = target.target_pointer_size
+                   && other.is_little_endian = target.is_little_endian)
+                 rest -> target
+        | _ -> failwith "Initialized raw storage requires a consistent target representation"
+      in
+      let integer_bytes integer =
+        match integer with
+        | C.Signed C.Isize | C.Unsigned C.Usize -> target.target_pointer_size
+        | _ -> Krml.Constant.bytes_of_width (width_of_integer_type integer)
+      in
+      let transparent_field (reference : C.type_decl_ref) =
+        let declaration = env.get_nth_type reference.C.id in
+        match declaration.item_meta.lang_item, declaration.kind with
+        | (Some C.RustcLangItemManuallyDrop | Some C.RustcLangItemMaybeDangling), C.Struct [ field ]
+          ->
+            begin match
+              Charon.Substitute.type_decl_get_instantiated_field_types declaration None
+                reference.generics
+            with
+            | [ ty ] -> struct_field_name 0 field, ty
+            | _ -> failwith "Raw storage wrapper requires one instantiated field"
+            end
+        | _ -> failwith "Unsupported initialized raw storage wrapper"
+      in
+      let rec size = function
+        | C.TScalar (C.TInteger (Signed I128 | Unsigned U128)) ->
+            failwith "Initialized raw i128 storage is not supported"
+        | C.TScalar (C.TInteger integer) -> integer_bytes integer
+        | C.TArray (element, { kind = C.CInteger count; _ }, _) ->
+            let count = Charon.Scalars.get_val count in
+            let bytes = Z.mul count (Z.of_int (size element)) in
+            if Z.sign bytes < 0 || not (Z.fits_int bytes) then
+              failwith "Initialized raw array size exceeds supported storage";
+            Z.to_int bytes
+        | C.TAdt reference -> size (snd (transparent_field reference))
+        | _ -> failwith "Initialized raw storage requires integers or integer arrays"
+      in
+      let rec decode ty bytes =
+        if size ty <> List.length bytes then
+          failwith "Initialized raw storage size does not match its payload";
+        match ty with
+        | C.TScalar (C.TInteger integer) ->
+            let bytes =
+              if target.is_little_endian then
+                List.rev bytes
+              else
+                bytes
+            in
+            let value =
+              List.fold_left
+                (fun word -> function
+                  | C.Value byte when byte >= 0 && byte <= 255 ->
+                      Z.add (Z.shift_left word 8) (Z.of_int byte)
+                  | _ -> failwith "Initialized raw storage requires concrete bytes")
+                Z.zero bytes
+            in
+            let bits = 8 * integer_bytes integer in
+            let value =
+              if Charon.Scalars.integer_type_is_signed integer && Z.testbit value (bits - 1) then
+                Z.sub value (Z.shift_left Z.one bits)
+              else
+                value
+            in
+            begin match
+              Charon.Scalars.mk_integer_value target.target_pointer_size integer value
+            with
+            | Ok value -> expression_of_integer_value value
+            | Error () -> failwith "Initialized raw integer is out of range"
+            end
+        | C.TArray (element, { kind = C.CInteger count; _ }, _) ->
+            let count = Z.to_int (Charon.Scalars.get_val count) in
+            let rec elements count bytes =
+              if count = 0 then
+                []
+              else
+                let initial, rest = Krml.KList.split (size element) bytes in
+                decode element initial :: elements (count - 1) rest
+            in
+            let array =
+              K.with_type
+                (K.TArray (typ_of_ty env element, (SizeT, string_of_int count)))
+                (K.EBufCreateL (Stack, elements count bytes))
+            in
+            K.with_type (typ_of_ty env ty) (mk_expr_arr_struct array)
+        | C.TAdt reference ->
+            let field, inner = transparent_field reference in
+            K.with_type (typ_of_ty env ty) (K.EFlat [ Some field, decode inner bytes ])
+        | _ -> failwith "Unsupported initialized raw payload"
+      in
+      let declaration = env.get_nth_type reference.id in
+      if
+        declaration.layout = []
+        || not
+             (List.for_all
+                (fun (_, (layout : C.layout)) ->
+                  match layout.size.chosen with
+                  | Some (C.SizeExprConstant { kind = C.CInteger count; _ }) ->
+                      Z.equal (Charon.Scalars.get_val count) (Z.of_int (List.length bytes))
+                  | _ -> false)
+                declaration.layout)
+      then
+        failwith "Initialized MaybeUninit requires a matching known Rust storage size";
+      begin match declaration.kind with
+      | C.Union fields ->
+          let types =
+            Charon.Substitute.type_decl_get_instantiated_field_types declaration None
+              reference.generics
+          in
+          begin match
+            List.mapi (fun index field -> index, field, List.nth types index) fields
+            |> List.find_opt (fun (_, _, ty) -> typ_of_ty env ty <> K.TUnit)
+          with
+          | Some (index, field, ty) ->
+              K.with_type (typ_of_ty env constant.ty)
+                (K.EFlat [ Some (struct_field_name index field), decode ty bytes ])
+          | None -> failwith "Initialized MaybeUninit requires its extracted value field"
+          end
+      | _ -> failwith "Initialized MaybeUninit requires its extracted union definition"
+      end
   | CRawMemory [], ty ->
       begin match empty_memory_constant env [] ty with
       | Some value -> value
