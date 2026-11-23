@@ -278,3 +278,4 @@
 --desugar-drops
 --include=alloc::vec::Vec
 --include=alloc::vec::_::drop
+--include=core::mem::drop
