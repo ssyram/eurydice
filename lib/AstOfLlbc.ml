@@ -6235,6 +6235,90 @@ let cstring_borrow_definition env (decl : C.fun_decl) operation =
           body )
   | _ -> failwith "Unsupported CString borrow signature"
 
+(** Implement only the opaque standard CString Drop method. Rust clears the first byte before field
+    destruction; the separate Box drop glue remains responsible for freeing storage. Require the
+    extracted single boxed-byte-slice field and reject invalid empty storage. *)
+let cstring_destructor env (decl : C.fun_decl) =
+  let is_drop =
+    match decl.body, decl.src with
+    | C.OpaqueBody, C.TraitImplFun (_, trait_ref, item_id, _) ->
+        let trait_decl = env.get_nth_trait_decl trait_ref.id in
+        pure_lid_of_name env (pure_c_name trait_decl.item_meta.name)
+        = ([ "core"; "ops"; "drop" ], "Drop")
+        && Charon.GAstUtils.get_method_name env.crate trait_ref.id item_id = "drop"
+    | _ -> false
+  in
+  if not is_drop then
+    None
+  else
+    match
+      decl.signature.inputs
+    with
+    | [ C.TRef (_, C.TAdt reference, C.RMut) ]
+      when Charon.NameMatcher.match_pattern_with_type_decl_id env.name_ctx RustNames.config
+             (Charon.NameMatcher.mk_empty_maps ())
+             (Charon.NameMatcher.parse_pattern "alloc::ffi::c_str::CString")
+             reference.id reference.builtin reference.generics ->
+        let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+        let output, inputs = Krml.Helpers.flatten_arrow signature in
+        begin match inputs, (env.get_nth_type reference.id).kind with
+        | [ (K.TBuf (wrapper, false) as input) ], C.Struct [ field ]
+          when output = K.TUnit && scheme.n = 0 && scheme.n_cgs = 0 ->
+            let field_ty =
+              C.tsubst
+                (List.map
+                   (fun (constant : C.constant_expr) -> constant.kind)
+                   reference.generics.const_generics)
+                reference.generics.types field.field_ty
+            in
+            let storage_type = typ_of_ty env field_ty in
+            begin match storage_type with
+            | K.TApp (dst, [ K.TInt UInt8; K.TInt SizeT ]) when dst = Builtin.dst_ref_mut ->
+                let receiver = K.with_type input (K.EBound 0) in
+                let value = Krml.Helpers.mk_deref wrapper receiver.node in
+                let storage =
+                  K.with_type storage_type (K.EField (value, struct_field_name 0 field))
+                in
+                let pointer =
+                  K.with_type (K.TBuf (K.TInt UInt8, false)) (K.EField (storage, "ptr"))
+                in
+                let length = K.with_type (K.TInt SizeT) (K.EField (storage, "meta")) in
+                let empty =
+                  K.with_type K.TBool
+                    (K.EApp
+                       (Krml.Helpers.mk_op Eq (K.TInt SizeT), [ length; Krml.Helpers.zero_usize ]))
+                in
+                let first =
+                  K.with_type (K.TInt UInt8) (K.EBufRead (pointer, Krml.Helpers.zero_usize))
+                in
+                let clear =
+                  K.with_type K.TUnit
+                    (K.EAssign (first, K.with_type (K.TInt UInt8) (K.EConstant (UInt8, "0"))))
+                in
+                let body =
+                  K.with_type K.TUnit
+                    (K.EIfThenElse
+                       ( empty,
+                         K.with_type K.TUnit
+                           (K.EAbort (Some K.TUnit, Some "invalid empty CString storage")),
+                         clear ))
+                in
+                Some
+                  (K.DFunction
+                     ( None,
+                       flags_of_meta decl.item_meta,
+                       0,
+                       0,
+                       K.TUnit,
+                       lid_of_name env decl.item_meta.name,
+                       [ Krml.Helpers.fresh_binder "self" input ],
+                       body ))
+            | _ -> failwith "CString Drop requires an extracted mutable boxed byte slice"
+            end
+        | _ -> failwith "Unsupported CString Drop signature or storage wrapper"
+        end
+    | _ -> None
+
 (** Use Rust's conservative fallback for the nondeterministic optimization query. Its argument
     remains an ordinary evaluated function argument; correctness cannot depend on a true result. *)
 let statically_known_definition env (decl : C.fun_decl) =
@@ -6287,6 +6371,8 @@ let repeat_u16_definition env (decl : C.fun_decl) =
 
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
+  | IdFun id when Option.is_some (cstring_destructor env (env.get_nth_function id)) ->
+      cstring_destructor env (env.get_nth_function id)
   | IdFun id when Option.is_some (boxed_slice_destructor env (env.get_nth_function id)) ->
       boxed_slice_destructor env (env.get_nth_function id)
   | IdFun id when Option.is_some (vector_destructor_operation env (env.get_nth_function id)) ->
