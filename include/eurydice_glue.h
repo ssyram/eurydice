@@ -296,6 +296,38 @@ static inline uint32_t Eurydice_trailing_zeros64(uint64_t bits,
 #endif
 }
 
+/* The input was zero-extended from source_width (1..64). Runtime arguments are
+   evaluated once; never call a native clz primitive with a zero operand. */
+static inline uint32_t Eurydice_leading_zeros64_impl(uint64_t bits,
+                                                     uint32_t source_width) {
+  if (bits == 0)
+    return source_width;
+  uint32_t count = 0;
+  uint64_t mask = UINT64_C(1) << (source_width - 1);
+  while ((bits & mask) == 0) {
+    ++count;
+    mask >>= 1;
+  }
+  return count;
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+/* The constant branch supports native C global initializers. An argument with
+   effects takes the function branch; __builtin_constant_p never evaluates it.
+ */
+#define Eurydice_leading_zeros64(bits, source_width)                           \
+  ((__builtin_constant_p(bits) && __builtin_constant_p(source_width))          \
+       ? ((uint64_t)(bits) == 0                                                \
+              ? (uint32_t)(source_width)                                       \
+              : (uint32_t)__builtin_clzll((unsigned long long)(bits)) -        \
+                    (64U - (uint32_t)(source_width)))                          \
+       : Eurydice_leading_zeros64_impl((uint64_t)(bits),                       \
+                                       (uint32_t)(source_width)))
+#else
+#define Eurydice_leading_zeros64(bits, source_width)                           \
+  Eurydice_leading_zeros64_impl((uint64_t)(bits), (uint32_t)(source_width))
+#endif
+
 #if defined(__GNUC__) || defined(__clang__)
 #define EURYDICE_BIT_COUNT64(bits)                                             \
   ((uint32_t)__builtin_popcountll((uint64_t)(bits)))

@@ -10,6 +10,7 @@ let skip =
       [ "Eurydice" ], "assert";
       [ "Eurydice" ], "bit_count64";
       [ "Eurydice" ], "trailing_zeros64";
+      [ "Eurydice" ], "leading_zeros64";
       [ "Eurydice" ], "compare_bytes";
       [ "Eurydice" ], "pointer_distance";
       [ "Eurydice" ], "wrapping_pointer_offset";
@@ -693,6 +694,16 @@ let sse2_movemask_epi8 =
 let trailing_zeros64 =
   {
     name = [ "Eurydice" ], "trailing_zeros64";
+    typ = Krml.Helpers.fold_arrow [ K.TInt UInt64; K.TInt UInt32 ] (K.TInt UInt32);
+    n_type_args = 0;
+    cg_args = [];
+    arg_names = [ "bits"; "source_width" ];
+  }
+
+(** Count high zero bits of a zero-extended integer at its original width, including zero inputs. *)
+let leading_zeros64 =
+  {
+    name = [ "Eurydice" ], "leading_zeros64";
     typ = Krml.Helpers.fold_arrow [ K.TInt UInt64; K.TInt UInt32 ] (K.TInt UInt32);
     n_type_args = 0;
     cg_args = [];
@@ -1855,6 +1866,14 @@ let builtin_defined_funcs =
         trailing_zeros64.name,
         trailing_zeros64.typ,
         trailing_zeros64.arg_names );
+    K.DExternal
+      ( None,
+        [ Krml.Common.Private ],
+        0,
+        0,
+        leading_zeros64.name,
+        leading_zeros64.typ,
+        leading_zeros64.arg_names );
     K.DExternal
       ( None,
         [ Krml.Common.Private ],

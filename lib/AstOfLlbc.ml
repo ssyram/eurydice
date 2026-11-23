@@ -3645,9 +3645,10 @@ let population_count env operand destination =
       K.with_type typ (K.ECast (result, typ)))
     unsigned
 
-(** Count trailing zero bits at the original scalar width. Pointer-sized widths come from LLBC
-    targets; inconsistent or wider-than-u64 representations remain unsupported. *)
-let trailing_zero_count env operand destination =
+(** Count high or low zero bits at the original scalar width using the selected helper.
+    Pointer-sized widths come from LLBC targets; inconsistent or wider-than-u64 representations
+    remain unsupported. Signed inputs first lose any widening sign extension. *)
+let zero_bit_count env builtin operand destination =
   let value = expression_of_operand env operand in
   let representation =
     match value.K.typ with
@@ -3673,8 +3674,7 @@ let trailing_zero_count env operand destination =
       let unsigned = K.with_type (K.TInt UInt64) (K.ECast (unsigned, K.TInt UInt64)) in
       let width = K.with_type (K.TInt UInt32) (K.EConstant (UInt32, string_of_int bits)) in
       let result =
-        K.with_type (K.TInt UInt32)
-          (K.EApp (Builtin.expr_of_builtin Builtin.trailing_zeros64, [ unsigned; width ]))
+        K.with_type (K.TInt UInt32) (K.EApp (Builtin.expr_of_builtin builtin, [ unsigned; width ]))
       in
       let typ = typ_of_ty env destination in
       K.with_type typ (K.ECast (result, typ)))
@@ -4766,7 +4766,10 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
       let intrinsic =
         match intrinsic_name env fn_ptr, args with
         | Some "ctpop", [ operand ] -> population_count env operand dest.ty
-        | Some ("cttz" | "cttz_nonzero"), [ operand ] -> trailing_zero_count env operand dest.ty
+        | Some ("cttz" | "cttz_nonzero"), [ operand ] ->
+            zero_bit_count env Builtin.trailing_zeros64 operand dest.ty
+        | Some ("ctlz" | "ctlz_nonzero"), [ operand ] ->
+            zero_bit_count env Builtin.leading_zeros64 operand dest.ty
         | Some "exact_div", [ left; right ] ->
             let left = expression_of_operand env left and right = expression_of_operand env right in
             begin match left.typ, right.typ with
