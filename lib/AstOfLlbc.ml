@@ -375,7 +375,7 @@ let diagnostic_name env name =
     fall back to the crate's name printer in that case, without weakening actual call lookup. *)
 let string_of_fn_ptr env fn_ptr =
   try string_of_pattern (pattern_of_fn_ptr env fn_ptr)
-  with Not_found -> Charon.Print.fn_ptr_to_string env.format_env fn_ptr
+  with _ -> Charon.Print.fn_ptr_to_string env.format_env fn_ptr
 
 (** Translation of types *)
 
@@ -968,7 +968,7 @@ and expression_of_constant_value env (constant : C.constant_expr_kind) : K.expr 
 and expression_of_const_generic env (cg : C.constant_expr) =
   match cg.kind with
   | C.CVar var -> expression_of_cg_var_id env (C.expect_free_var var)
-  | value -> expression_of_constant_value env value
+  | _ -> expression_of_typed_constant env cg
 
 (** Translate a typed aggregate constant, retaining its concrete storage length. Slice tails get
     sized backing fields; the original DST type is restored when the global place is borrowed.
@@ -998,6 +998,16 @@ and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
       | [] -> K.with_type K.TUnit K.EUnit
       | [ value ] -> value
       | values -> K.with_type (K.TTuple (List.map (fun e -> e.K.typ) values)) (K.ETuple values)
+      end
+  | CAdt (Some variant, []), TAdt { id; builtin = None; _ } ->
+      let decl = env.get_nth_type id in
+      begin match decl.kind with
+      | Enum variants when List.for_all (fun (variant : C.variant) -> variant.fields = []) variants
+        ->
+          let variant = C.VariantId.nth variants variant in
+          let name = lid_of_name env decl.item_meta.name in
+          K.with_type (typ_of_ty env constant.ty) (K.EEnum (mk_enum_case name variant.variant_name))
+      | _ -> expression_of_constant_value env constant.kind
       end
   | CAdt (None, values), TAdt { id; builtin = None; _ } ->
       let decl = env.get_nth_type id in
@@ -2470,6 +2480,8 @@ let expression_of_operand (env : env) (op : C.operand) : K.expr =
             (Charon.Print.operand_to_string env.format_env op)
     end
   | Constant { kind = CAdt _; ty } when Charon.TypesUtils.ty_is_unit ty -> K.with_type TUnit K.EUnit
+  | Constant ({ kind = CAdt (Some _, []); _ } as constant) ->
+      expression_of_typed_constant env constant
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
       expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
