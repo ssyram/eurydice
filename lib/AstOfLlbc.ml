@@ -5684,6 +5684,142 @@ let boxed_dyn_destructor env (decl : C.fun_decl) =
             | _ -> None)
   | _ -> None
 
+(** Compose closed Global Box<T> destruction only when a real user Drop implementation is extracted
+    and every struct field is certified dropless. Copy impls are positive compiler evidence, not an
+    inference from absent Drop declarations. Unknown fields, layouts or missing user Drop leave the
+    glue opaque; this deliberately does not synthesize arbitrary recursive Rust drop glue. *)
+let boxed_sized_destructor env (decl : C.fun_decl) =
+  let trait_is id name =
+    match C.TraitDeclId.Map.find_opt id env.crate.trait_decls with
+    | Some declaration -> pure_lid_of_name env (pure_c_name declaration.item_meta.name) = name
+    | None -> false
+  in
+  let copy_proven ty =
+    C.TraitImplId.Map.to_list env.crate.trait_impls
+    |> List.exists (fun (_, (implementation : C.trait_impl)) ->
+        (not implementation.C.is_negative)
+        && implementation.generics.types = []
+        && implementation.generics.const_generics = []
+        && implementation.generics.trait_clauses = []
+        && trait_is implementation.impl_trait.id ([ "core"; "marker" ], "Copy")
+        &&
+        match implementation.impl_trait.generics.types with
+        | [ self ] -> erase_cast_regions self = erase_cast_regions ty
+        | _ -> false)
+  in
+  let rec dropless = function
+    | C.TScalar _ | C.TRef _ | C.TRawPtr _ | C.TFnPtr _ | C.TFnDef _ -> true
+    | C.TPattern (inner, _) -> dropless inner
+    | C.TArray (_, { kind = C.CInteger length; _ }, _)
+      when Z.equal (Charon.Scalars.get_val length) Z.zero -> true
+    | C.TArray (element, _, _) -> dropless element
+    | C.TAdt ({ builtin = Some C.TTuple; _ } as reference) ->
+        let arguments = Charon.Substitute.type_decl_ref_generics env.crate.type_decls reference in
+        List.for_all dropless arguments.types
+    | C.TAdt reference as ty ->
+        copy_proven ty
+        || List.exists
+             (fun pattern ->
+               Charon.NameMatcher.match_pattern_with_type_decl_id env.name_ctx RustNames.config
+                 (Charon.NameMatcher.mk_empty_maps ())
+                 (Charon.NameMatcher.parse_pattern pattern)
+                 reference.id reference.builtin reference.generics)
+             [ "core::ptr::non_null::NonNull<@>"; "core::mem::manually_drop::ManuallyDrop<@>" ]
+    | _ -> false
+  in
+  match decl.body, global_box_destructor_element env decl with
+  | C.OpaqueBody, Some (C.TAdt reference as pointee) ->
+      let declaration = env.get_nth_type reference.id in
+      begin match declaration.kind with
+      | C.Struct fields ->
+          let arguments = Charon.Substitute.type_decl_ref_generics env.crate.type_decls reference in
+          let field_type (field : C.field) =
+            C.tsubst
+              (List.map
+                 (fun (constant : C.constant_expr) -> constant.kind)
+                 arguments.const_generics)
+              arguments.types field.field_ty
+          in
+          let targets =
+            C.FunDeclId.Map.to_list env.crate.fun_decls
+            |> List.filter_map (fun (_, (target : C.fun_decl)) ->
+                match target.C.src, target.body, target.signature.inputs with
+                | ( C.TraitImplFun (_, trait_ref, _, _),
+                    C.StructuredBody _,
+                    [ C.TRef (_, self, C.RMut) ] )
+                  when trait_is trait_ref.id ([ "core"; "ops"; "drop" ], "Drop")
+                       && erase_cast_regions self = erase_cast_regions pointee -> Some target
+                | _ -> None)
+          in
+          let sizes =
+            List.map
+              (fun (_, (layout : C.layout)) ->
+                match layout.size.chosen with
+                | Some (C.SizeExprConstant { kind = C.CInteger size; _ }) ->
+                    Some (not (Z.equal (Charon.Scalars.get_val size) Z.zero))
+                | _ -> None)
+              declaration.layout
+          in
+          begin match targets, sizes with
+          | [ target ], Some allocated :: rest
+            when List.for_all (( = ) (Some allocated)) rest
+                 && List.for_all (fun field -> dropless (field_type field)) fields ->
+              let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+              let output, inputs = Krml.Helpers.flatten_arrow signature in
+              let target_scheme, target_signature =
+                typ_of_signature env (C.bound_fun_sig_of_decl target)
+              in
+              let target_output, target_inputs = Krml.Helpers.flatten_arrow target_signature in
+              let element = typ_of_ty env pointee in
+              let pointer = K.TBuf (element, false) in
+              if
+                scheme.n <> 0 || scheme.n_cgs <> 0 || output <> K.TUnit
+                || inputs <> [ K.TBuf (pointer, false) ]
+                || target_scheme.n <> 0 || target_scheme.n_cgs <> 0 || target_output <> K.TUnit
+                || target_inputs <> [ pointer ]
+              then
+                failwith "Incompatible extracted boxed pointee Drop signature";
+              let input = List.hd inputs in
+              let receiver = K.with_type input (K.EBound 0) in
+              let binder, owned = Krml.Helpers.mk_binding ~mut:true "owned" pointer in
+              let initial = Krml.Helpers.mk_deref pointer receiver.node in
+              let destroy =
+                K.with_type K.TUnit
+                  (K.EApp
+                     ( K.with_type target_signature
+                         (K.EQualified (lid_of_name env target.item_meta.name)),
+                       [ owned ] ))
+              in
+              let release =
+                K.with_type K.TUnit
+                  (K.EApp
+                     ( Builtin.expr_of_builtin_t Builtin.free_storage [ element ],
+                       [ owned; K.with_type K.TBool (K.EBool allocated) ] ))
+              in
+              let body =
+                Krml.Helpers.nest
+                  [ binder, K.with_type pointer K.EAny ]
+                  K.TUnit
+                  (K.with_type K.TUnit
+                     (K.ESequence
+                        [ K.with_type K.TUnit (K.EAssign (owned, initial)); destroy; release ]))
+              in
+              Some
+                (K.DFunction
+                   ( None,
+                     flags_of_meta decl.item_meta,
+                     0,
+                     0,
+                     K.TUnit,
+                     lid_of_name env decl.item_meta.name,
+                     [ Krml.Helpers.fresh_binder "boxed" input ],
+                     body ))
+          | _ -> None
+          end
+      | _ -> None
+      end
+  | _ -> None
+
 (** Emit supported Global vector methods using the existing runtime representation. Allocation and
     moves require known monomorphic layouts; observers support polymorphic elements too. Missing
     layouts and unimplemented Clone behavior are rejected, never guessed or shallow-copied. *)
@@ -7033,6 +7169,8 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
       boxed_slice_destructor env (env.get_nth_function id)
   | IdFun id when Option.is_some (boxed_dyn_destructor env (env.get_nth_function id)) ->
       boxed_dyn_destructor env (env.get_nth_function id)
+  | IdFun id when Option.is_some (boxed_sized_destructor env (env.get_nth_function id)) ->
+      boxed_sized_destructor env (env.get_nth_function id)
   | IdFun id when Option.is_some (vector_destructor_operation env (env.get_nth_function id)) ->
       let declaration = env.get_nth_function id in
       Some
