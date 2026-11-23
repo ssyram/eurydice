@@ -4195,15 +4195,18 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
               K.with_type t_to (K.EFlat [ Some "ptr", pointer; Some "meta", metadata ])
           | _ -> failwith "Unsupported nested trait-object unsizing representation"
           end
-      | MetaLength cg, TBuf (K.TCgApp (K.TApp (lid_arr, [ K.TInt UInt8 ]), _), source_const), _
-        when lid_arr = Builtin.arr
+      | MetaLength cg, TBuf (base, source_const), _
+        when (match base with
+               | K.TInt UInt8 -> true
+               | K.TCgApp (K.TApp (lid_arr, [ K.TInt UInt8 ]), _) -> lid_arr = Builtin.arr
+               | _ -> false)
              &&
              match t_to with
              | K.TApp (lid, [ element; K.TInt SizeT ]) ->
                  is_dst_ref lid && element = Builtin.c_char_t
              | _ -> false ->
-          (* Evaluated string constants can unsize byte-array storage directly to str. Its C
-             element is char, not uint8_t; retain the data address and explicit byte length. *)
+          (* Evaluated strings may point to the byte array or its first element. Their C
+             element is char, not uint8_t; retain the address and LLBC's explicit byte length. *)
           let const =
             match t_to with
             | K.TApp (lid, _) -> lid = Builtin.dst_ref_shared
