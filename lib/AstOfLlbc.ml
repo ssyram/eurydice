@@ -692,6 +692,14 @@ let rec vtable_typ_of_dyn_pred (env : env) (pred : C.dyn_predicate) : K.typ =
       match decl.vtable with
       | None ->
           failwith "Fetching vtable from a trait without vtable! Please report this to Charon."
+      | Some ty_ref
+        when (env.get_nth_type ty_ref.id).generics.types = []
+             && (env.get_nth_type ty_ref.id).generics.const_generics = []
+             && ty_ref.generics.types = []
+             && ty_ref.generics.const_generics = [] ->
+          (* Mono vtables erase method signatures and all trait type arguments. Use their actual
+             declaration, not the polymorphic trait's parameter count. *)
+          typ_of_ty env (C.TAdt ty_ref)
       | Some ty_ref ->
           (* The ty_ref here is of the form: `{vtable}<TraitParams, AssocTys>` *)
           (* Hence we need to firstly substitute `TraitParams` with the actual types provided by the dynamic predicate's `TraitArgs` *)
@@ -987,6 +995,46 @@ and expression_of_const_generic env (cg : C.constant_expr) =
     Unsupported aggregate kinds are rejected rather than given an invented representation. *)
 and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
   match constant.kind, constant.ty with
+  | CFnPtr ({ kind = Fun id; generics } as pointer), TFnPtr _ ->
+      (* Closed mono function references need no dictionary or generic application. Builtin macros
+         can have a different ABI and must not be materialized as native function addresses. *)
+      let declaration = env.get_nth_function id in
+      if
+        generics.types <> [] || generics.const_generics <> [] || generics.trait_refs <> []
+        || declaration.generics.types <> []
+        || declaration.generics.const_generics <> []
+        || declaration.generics.trait_clauses <> []
+        || List.exists
+             (fun (pattern, _) ->
+               Charon.NameMatcher.match_fn_ptr env.name_ctx RustNames.config pattern pointer)
+             (RustNames.known_builtins !Options.no_const)
+      then
+        failwith "Constant function pointers require a closed native function signature";
+      K.with_type (typ_of_ty env constant.ty)
+        (K.EQualified (lid_of_name env declaration.item_meta.name))
+  | CCast (({ kind = CFnPtr _; _ } as function_pointer), CastRawPtr (TRawPtr _ as destination)), _
+    when destination = constant.ty ->
+      (* Charon stores erased mono vtable shims as raw pointers and restores their exact call-site
+         signature before dispatch. Retain the address; never call through the erased type. *)
+      let pointer = expression_of_typed_constant env function_pointer in
+      let output = typ_of_ty env destination in
+      K.with_type output (K.ECast (pointer, output))
+  | ( CRef ({ global_place_kind = GlobalPlaceGlobal (ProvGlobal { id; generics }); _ }, None),
+      TRef (_, target, RShared) )
+    when generics.types = [] && generics.const_generics = [] && generics.trait_refs = []
+         && metadata_typ_of_ty env target = None ->
+      (* Shared thin references to defined globals retain address identity. DST metadata, projected
+         provenance, generic globals and initializer-function storage are not guessed here. *)
+      let global = env.get_nth_global id in
+      if
+        Option.is_some (Charon.GAstUtils.init_fun_id_of_global global)
+        || erase_cast_regions target <> erase_cast_regions global.ty
+      then
+        failwith "Constant reference requires directly addressable matching global storage";
+      let value =
+        K.with_type (typ_of_ty env global.ty) (K.EQualified (lid_of_name env global.item_meta.name))
+      in
+      K.with_type (typ_of_ty env constant.ty) (K.EAddrOf value)
   | (CSizeOf _ | CAlignOf _), _ ->
       let value = expression_of_constant_value env constant.kind in
       let typ = typ_of_ty env constant.ty in
@@ -1443,6 +1491,8 @@ and expression_of_projection_operand (env : env) (operand : C.operand) : K.expr 
   | Copy p | Move p -> expression_of_place env p
   | Constant { kind = CVar var; _ } -> expression_of_cg_var_id env (C.expect_free_var var)
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
+      expression_of_typed_constant env constant
+  | Constant ({ kind = CFnPtr _ | CCast _; _ } as constant) ->
       expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
@@ -2545,10 +2595,10 @@ let destruct_dst_ref_typ t =
 (* Get the base pointer expression from a DST reference expression
    I.e., from `e : Eurydice_dst_ref<T, meta>` to `e.ptr : T*` *)
 let get_dst_ref_base dst_ref =
-  match destruct_dst_ref_typ dst_ref.K.typ with
-  (* XXX fixme *)
-  | Some (base, _) -> Some K.(with_type (TBuf (base, false)) (EField (dst_ref, "ptr")))
-  | None -> None
+  match dst_ref.K.typ, destruct_dst_ref_typ dst_ref.K.typ with
+  | K.TApp (lid, _), Some (base, _) when is_dst_ref lid ->
+      Some K.(with_type (TBuf (base, lid = Builtin.dst_ref_shared)) (EField (dst_ref, "ptr")))
+  | _ -> None
 
 (* Recover the declaration name of either a regular type application or a monomorphized type that
    KaRaMeL represents as a fully-qualified, zero-argument type. *)
@@ -3630,6 +3680,25 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
       let t_from = typ_of_ty env ty_from and t_to = typ_of_ty env ty_to in
       let e = expression_of_operand env e in
       begin match meta, t_from, destruct_arr_dst_ref t_to with
+      | MetaVTable (_, metadata), TBuf (_, source_const), _ ->
+          begin match t_to with
+          | TApp (lid, [ element; metadata_type ]) when is_dst_ref lid && element = Builtin.c_void_t
+            ->
+              let const = lid = Builtin.dst_ref_shared in
+              if source_const && not const then
+                failwith "Trait unsizing cannot turn a shared pointer into mutable storage";
+              let pointer_type = K.TBuf (element, const) in
+              let pointer = K.with_type pointer_type (K.ECast (e, pointer_type)) in
+              let metadata = expression_of_typed_constant env metadata in
+              let metadata =
+                if metadata.K.typ = metadata_type then
+                  metadata
+                else
+                  K.with_type metadata_type (K.ECast (metadata, metadata_type))
+              in
+              K.with_type t_to (K.EFlat [ Some "ptr", pointer; Some "meta", metadata ])
+          | _ -> failwith "Unsupported nested trait-object unsizing representation"
+          end
       | MetaLength cg, TBuf (t_from_base, const), Some (lid2, t_u)
         when destruct_named_typ t_from_base = Some lid2 ->
           (* Cast from a struct whose last field is `t data[n]` to a struct whose last field is
