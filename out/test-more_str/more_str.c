@@ -16,17 +16,21 @@ void more_str_main(void)
 {
   Eurydice_dst_ref_shared_0d eng = { .ptr = "Hello, world!", .meta = (size_t)13U };
   Eurydice_dst_ref_shared_0d
-  chn = { .ptr = "\\u{4f60}\\u{597d}\\u{ff0c}\\u{4e16}\\u{754c}\\u{ff01}", .meta = (size_t)18U };
+  chn =
+    {
+      .ptr = "\344\275\240\345\245\275\357\274\214\344\270\226\347\225\214\357\274\201",
+      .meta = (size_t)18U
+    };
   Eurydice_dst_ref_shared_0d
   jpn =
     {
-      .ptr = "\\u{3053}\\u{3093}\\u{306b}\\u{3061}\\u{306f}\\u{4e16}\\u{754c}\\u{ff01}",
+      .ptr = "\343\201\223\343\202\223\343\201\253\343\201\241\343\201\257\344\270\226\347\225\214\357\274\201",
       .meta = (size_t)24U
     };
   Eurydice_dst_ref_shared_0d
   mix =
     {
-      .ptr = "Hello, \\u{4f60}\\u{597d}\\u{ff0c}\\u{3053}\\u{3093}\\u{306b}\\u{3061}\\u{306f}\\u{4e16}\\u{754c}\\u{ff01}123Hi",
+      .ptr = "Hello, \344\275\240\345\245\275\357\274\214\343\201\223\343\202\223\343\201\253\343\201\241\343\201\257\344\270\226\347\225\214\357\274\201123Hi",
       .meta = (size_t)45U
     };
   more_str_use_str(eng);
