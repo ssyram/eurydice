@@ -754,6 +754,17 @@ let box_uninit =
     arg_names = [ "size"; "alignment"; "stride" ];
   }
 
+(** Release allocator-owned storage only when its Rust extent is nonzero. The caller must complete
+    any element destruction and prove that the pointer uses the Global hooks. *)
+let free_storage =
+  {
+    name = [ "Eurydice" ], "free_storage";
+    typ = Krml.Helpers.fold_arrow [ TBuf (TBound 0, false); TBool ] TUnit;
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "pointer"; "has_storage" ];
+  }
+
 let box_new =
   {
     name = [ "Eurydice" ], "box_new";
@@ -1772,6 +1783,7 @@ let builtin_funcs =
     checked_arithmetic Krml.Constant.Mult PtrdiffT;
     box_new;
     box_uninit;
+    free_storage;
     empty_array;
     replace;
     bitand_pv_u8;

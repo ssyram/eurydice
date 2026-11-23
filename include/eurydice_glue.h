@@ -816,6 +816,17 @@ typedef struct core_fmt_Formatter______s core_fmt_Formatter_____;
 #define EURYDICE_FREE free
 #endif
 
+/* Free Global storage through the same configurable hook used for allocation.
+ * Empty slices and Rust ZST dangling pointers are not allocator-owned storage.
+ */
+static inline void Eurydice_free_storage2(void *pointer, bool has_storage) {
+  if (has_storage)
+    EURYDICE_FREE(pointer);
+}
+
+#define Eurydice_free_storage(pointer, has_storage, T, _)                      \
+  Eurydice_free_storage2((pointer), (has_storage))
+
 static inline char *malloc_and_init(size_t sz, char *init) {
   char *ptr = (char *)EURYDICE_MALLOC(sz);
   if (ptr != NULL)
