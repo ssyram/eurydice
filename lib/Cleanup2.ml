@@ -2371,6 +2371,7 @@ let remove_discriminant_reads (map : Krml.DataTypes.map) files =
     function bodies and escaping function pointers. Imperative bodies and recursive cycles remain
     calls, so this pass never pretends to evaluate loops or synthesize missing external bodies. *)
 let inline_global_initializer_calls files =
+  let empty_array = Builtin.empty_array.name in
   let open Krml in
   (* Re-express early returns in a candidate template, not in its runtime declaration.
      Continuations stay in their original scope and execute on fallthrough paths only. *)
@@ -2494,16 +2495,141 @@ let inline_global_initializer_calls files =
             Hashtbl.add map lid (List.length binders, body)
       | _ -> ())
   in
+  let constant_globals =
+    Helpers.build_map files (fun map -> function
+      | DGlobal (flags, lid, 0, _, body)
+        when List.exists
+               (function
+                 | Common.Const _ | Common.Macro -> true
+                 | _ -> false)
+               flags -> Hashtbl.add map lid body
+      | _ -> ())
+  in
+  (* Observe a closed, side-effect-free byte slice, without changing any storage address. This
+     deliberately does not evaluate arbitrary calls, pointer casts, mutations or unchecked reads. *)
+  let rec closed_view bindings fuel active e =
+    if fuel = 0 then
+      None
+    else
+      let recurse = closed_view bindings (fuel - 1) active in
+      match e.node with
+      | EConstant _ | EBool _ | EUnit -> Some e
+      | EApp
+          ( { node = ETApp ({ node = EQualified lid; _ }, [], [], [ TInt UInt8 ]); _ },
+            [ { node = EUnit; _ } ] )
+        when lid = empty_array ->
+          let data = with_type (TArray (TInt UInt8, (SizeT, "0"))) (EBufCreateL (Stack, [])) in
+          Some { e with node = EFlat [ Some "data", data ] }
+      | EBound index -> Option.join (List.nth_opt bindings index)
+      | EQualified lid when not (Idents.LidSet.mem lid active) ->
+          Option.bind
+            (Hashtbl.find_opt constant_globals lid)
+            (closed_view [] (fuel - 1) (Idents.LidSet.add lid active))
+      | ELet (_, initial, body) ->
+          Option.bind (recurse initial) (fun value -> recurse (DeBruijn.subst value 0 body))
+      | EFlat fields ->
+          let rec all = function
+            | [] -> Some []
+            | (name, value) :: rest ->
+                Option.bind (recurse value) (fun value ->
+                    Option.map (fun rest -> (name, value) :: rest) (all rest))
+          in
+          Option.map (fun fields -> { e with node = EFlat fields }) (all fields)
+      | EField (base, field) ->
+          Option.bind (recurse base) (fun base ->
+              match base.node with
+              | EFlat fields -> List.assoc_opt (Some field) fields
+              | _ -> None)
+      | EAddrOf base -> Option.map (fun base -> { e with node = EAddrOf base }) (recurse base)
+      | EBufRead (base, { node = EConstant (_, "0") | EZeroForDeref _; _ }) ->
+          Option.bind (recurse base) (fun base ->
+              match base.node with
+              | EAddrOf value when value.typ = e.typ -> Some value
+              | _ -> None)
+      | EBufCreateL (_, values) ->
+          if
+            List.for_all
+              (fun value ->
+                match value.node with
+                | EConstant (UInt8, byte) -> (
+                    try
+                      let byte = int_of_string byte in
+                      byte >= 0 && byte <= 255
+                    with Failure _ -> false)
+                | _ -> false)
+              values
+          then
+            Some e
+          else
+            None
+      | _ -> None
+  in
+  let closed_ascii bindings slice =
+    Option.bind (closed_view bindings 100 Idents.LidSet.empty slice) (fun slice ->
+        match slice.node with
+        | EFlat fields ->
+            begin match List.assoc_opt (Some "ptr") fields, List.assoc_opt (Some "meta") fields with
+            | ( Some { node = EBufCreateL (_, bytes); _ },
+                Some { node = EConstant (SizeT, length); _ } ) -> (
+                try
+                  let length = int_of_string length in
+                  if length < 0 || length > List.length bytes then
+                    None
+                  else
+                    Some
+                      (List.mapi
+                         (fun index byte ->
+                           if index >= length then
+                             true
+                           else
+                             match
+                               byte.node
+                             with
+                             | EConstant (UInt8, byte) -> int_of_string byte < 128
+                             | _ -> false)
+                         bytes
+                      |> List.for_all Fun.id)
+                with Failure _ -> None)
+            | _ -> None
+            end
+        | _ -> None)
+  in
   let visitor =
     object (self)
       inherit [_] map as super
+      method! extend (active, bindings) _ = active, None :: bindings
 
-      method! visit_expr ((active, _) as env) e =
+      method! visit_ELet ((active, bindings), _) binder initial body =
+        let initial = self#visit_expr_w (active, bindings) initial in
+        let borrowed =
+          object
+            inherit [_] reduce
+            method private zero = false
+            method private plus = ( || )
+            method! extend depth _ = depth + 1
+            method! visit_EAddrOf (depth, _) operand = DeBruijn.occurs depth operand
+          end
+        in
+        let observed =
+          if imperative#visit_expr_w () body || borrowed#visit_expr_w 0 body then
+            None
+          else
+            closed_view bindings 100 Idents.LidSet.empty initial
+        in
+        ELet (binder, initial, self#visit_expr_w (active, observed :: bindings) body)
+
+      method! visit_expr (((active, bindings), _) as env) e =
         let e = super#visit_expr env e in
         match e.node with
         | EApp ({ node = EQualified lid; _ }, arguments) when not (Idents.LidSet.mem lid active) ->
-            begin match Hashtbl.find_opt bodies lid with
-            | Some (arity, body) when List.length arguments = arity ->
+            let ascii =
+              match lid, arguments with
+              | ([ "core"; "slice"; "ascii" ], "is_ascii"), [ slice ] -> closed_ascii bindings slice
+              | _ -> None
+            in
+            begin match ascii, Hashtbl.find_opt bodies lid with
+            | Some result, _ -> { e with node = EBool result }
+            | None, Some (arity, body) when List.length arguments = arity ->
                 (* Pure constant expressions may be duplicated. A temporary global for such an
                    argument would itself turn a valid C constant expression into a variable read. *)
                 let body =
@@ -2512,7 +2638,7 @@ let inline_global_initializer_calls files =
                   else
                     Helpers.safe_substitution arguments body e.typ
                 in
-                self#visit_expr_w (Idents.LidSet.add lid active) body
+                self#visit_expr_w (Idents.LidSet.add lid active, bindings) body
             | _ -> e
             end
         | _ -> e
@@ -2527,7 +2653,7 @@ let inline_global_initializer_calls files =
                 (* Charon initializer bodies can themselves contain early returns, without a
                    helper call to expand. Give them the same value/continuation normalization. *)
                 let body = value_body body None in
-                DGlobal (flags, lid, n, typ, visitor#visit_expr_w Idents.LidSet.empty body)
+                DGlobal (flags, lid, n, typ, visitor#visit_expr_w (Idents.LidSet.empty, []) body)
             | decl -> decl)
           decls ))
     files
