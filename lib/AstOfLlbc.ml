@@ -1026,6 +1026,40 @@ and expression_of_typed_constant env (constant : C.constant_expr) : K.expr =
       let pointer = expression_of_typed_constant env function_pointer in
       let output = typ_of_ty env destination in
       K.with_type output (K.ECast (pointer, output))
+  | ( CPtr
+        ( pointer_kind,
+          { global_place_kind = GlobalPlaceGlobal (ProvGlobal { id; generics }); _ },
+          None ),
+      TRawPtr (target, target_kind) )
+    when pointer_kind = target_kind && generics.types = [] && generics.const_generics = []
+         && generics.trait_refs = []
+         && metadata_typ_of_ty env target = None ->
+      let global = env.get_nth_global id in
+      if
+        Option.is_some (Charon.GAstUtils.init_fun_id_of_global global)
+        || erase_cast_regions target <> erase_cast_regions global.ty
+      then
+        failwith "Constant pointer requires directly addressable matching global storage";
+      let storage =
+        K.with_type (typ_of_ty env global.ty) (K.EQualified (lid_of_name env global.item_meta.name))
+      in
+      let address = K.with_type (K.TBuf (storage.typ, true)) (K.EAddrOf storage) in
+      let output = typ_of_ty env constant.ty in
+      if output = address.typ then
+        address
+      else
+        K.with_type output (K.ECast (address, output))
+  | CCast (source, CastRawPtr destination), _ when destination = constant.ty ->
+      let source = expression_of_typed_constant env source in
+      let output = typ_of_ty env destination in
+      begin match source.typ, output with
+      | K.TBuf _, K.TBuf _ ->
+          if source.typ = output then
+            source
+          else
+            K.with_type output (K.ECast (source, output))
+      | _ -> failwith "Constant object pointer casts require thin source and destination pointers"
+      end
   | ( CRef
         ( { global_place_kind = GlobalPlaceGlobal (ProvGlobal { id; generics }); _ },
           Some (MetaLength length) ),
@@ -1345,7 +1379,7 @@ let has_unresolved_generic (ty : K.typ) : bool =
   end
     #visit_typ false ty
 
-let rec expression_of_place (env : env) (p : C.place) : K.expr =
+let rec expression_of_place ?(addressable = false) (env : env) (p : C.place) : K.expr =
   (* We construct a target expression. Callers may still use the original type to tell arrays
      and references apart, since their *uses* (e.g. addr-of) compile in a type-directed way based on
      the *original* rust type *)
@@ -1366,6 +1400,22 @@ let rec expression_of_place (env : env) (p : C.place) : K.expr =
           let ptr_t = K.TBuf (original, true) in
           let ptr = K.ECast (K.with_type (K.TBuf (storage.typ, true)) (K.EAddrOf e), ptr_t) in
           Krml.Helpers.mk_deref ~const:true original ptr
+      else if
+        match global.value.kind with
+        | CStr _ | CByteStr _ -> true
+        | _ -> false
+      then
+        expression_of_typed_constant env global.value
+      else if
+        addressable
+        ||
+        match global.global_kind with
+        | Static _ | VTableGlobal -> true
+        | NamedConst | AnonConst -> false
+      then
+        (* Borrow the original storage, not an inlined scalar initializer whose address would
+           belong to a fresh temporary. Ordinary value reads retain their existing inline path. *)
+        K.with_type (typ_of_ty env p.ty) (K.EQualified (lid_of_name env global.item_meta.name))
       else
         expression_of_typed_constant env global.value
   | PlaceGlobal { id; _ } ->
@@ -1390,7 +1440,7 @@ let rec expression_of_place (env : env) (p : C.place) : K.expr =
     end
   | PlaceProjection (sub_place, pe) -> begin
       (* Can't evaluate this here because of the special case for DSTs. *)
-      let sub_e = lazy (expression_of_place env sub_place) in
+      let sub_e = lazy (expression_of_place ~addressable env sub_place) in
       let ( !* ) = Lazy.force in
       (* L.log "AstOfLlbc" "e=%a\nty=%s\npe=%s\n" pexpr sub_e (C.show_ty sub_place.ty) *)
       (*   (C.show_projection_elem pe); *)
@@ -1400,7 +1450,7 @@ let rec expression_of_place (env : env) (p : C.place) : K.expr =
             match sub_place.kind with
             | PlaceProjection (pointer, C.Deref) -> expression_of_place env pointer
             | _ ->
-                let value = expression_of_place env sub_place in
+                let value = expression_of_place ~addressable:true env sub_place in
                 K.with_type (K.TBuf (value.typ, false)) (K.EAddrOf value)
           in
           let const =
@@ -1606,13 +1656,13 @@ and expression_of_projection_operand (env : env) (operand : C.operand) : K.expr 
   | Constant { kind = CVar var; _ } -> expression_of_cg_var_id env (C.expect_free_var var)
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
       expression_of_typed_constant env constant
-  | Constant ({ kind = CFnPtr _ | CCast _ | CRef _ | CRawMemory []; _ } as constant) ->
+  | Constant ({ kind = CFnPtr _ | CCast _ | CRef _ | CPtr _ | CRawMemory []; _ } as constant) ->
       expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
-let expression_of_place (env : env) (p : C.place) : K.expr =
+let expression_of_place ?(addressable = false) (env : env) (p : C.place) : K.expr =
   L.log "AstOfLlbc" "expression of place: %s" (C.show_place p);
-  expression_of_place env p
+  expression_of_place ~addressable env p
 
 (* We produce bit-wise operators first, then when the type is of booleans, we
    change into the non-B variants (Rust does not distinguish between bitwise and
@@ -2660,7 +2710,7 @@ let expression_of_operand (env : env) (op : C.operand) : K.expr =
       expression_of_typed_constant env constant
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
       expression_of_typed_constant env constant
-  | Constant ({ kind = CRef _ | CRawMemory []; _ } as constant) ->
+  | Constant ({ kind = CRef _ | CPtr _ | CCast _ | CRawMemory []; _ } as constant) ->
       expression_of_typed_constant env constant
   | Constant { kind; _ } -> expression_of_constant_value env kind
 
@@ -3718,11 +3768,11 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
       maybe_reborrow_slice (typ_of_ty env expected_ty) (expression_of_place env p)
   | RvRef (p, bk, metadata) ->
       let metadata = expression_of_operand env metadata in
-      let e = expression_of_place env p in
+      let e = expression_of_place ~addressable:true env p in
       mk_reference ~const:(const_of_borrow_kind bk) e metadata
   | RawPtr (p, rk, metadata) ->
       let metadata = expression_of_operand env metadata in
-      let e = expression_of_place env p in
+      let e = expression_of_place ~addressable:true env p in
       mk_reference ~const:(const_of_ref_kind rk) e metadata
   | UnaryOp (Cast (CastScalar dst), e) ->
       let dst = typ_of_scalar_ty env dst in
