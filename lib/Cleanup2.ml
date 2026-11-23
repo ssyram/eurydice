@@ -2546,7 +2546,7 @@ let inline_global_initializer_calls files =
               match base.node with
               | EAddrOf value when value.typ = e.typ -> Some value
               | _ -> None)
-      | EBufCreateL (_, values) ->
+      | EBufCreateL (Stack, values) ->
           if
             List.for_all
               (fun value ->
@@ -2754,6 +2754,224 @@ let inline_global_initializer_values files =
                 DGlobal (flags, lid, n, typ, visitor#visit_expr_w (Idents.LidSet.singleton lid) body)
             | decl -> decl)
           decls ))
+    files
+
+(** Materialize only closed, pure, pointer-free global values before imperative hoisting. Local
+    addresses may be observed to copy a value, but must not escape or be compared. Unknown calls,
+    writes, aborts, heap allocations and unsupported reinterpretations leave the initializer intact.
+    Byte-array wrappers can be read as equally long fieldless-enum arrays if every byte is a known
+    valid discriminant; construct the typed values instead of emitting an aliasing struct read. *)
+let materialize_global_constants files =
+  let definitions =
+    Krml.Helpers.build_map files (fun map -> function
+      | DType (lid, _, 0, 0, definition) -> Hashtbl.replace map lid definition
+      | _ -> ())
+  in
+  let globals =
+    Krml.Helpers.build_map files (fun map -> function
+      | DGlobal (flags, lid, 0, _, body)
+        when List.exists
+               (function
+                 | Krml.Common.Const _ | Macro -> true
+                 | _ -> false)
+               flags -> Hashtbl.replace map lid body
+      | _ -> ())
+  in
+  let cases ty =
+    match ty with
+    | TQualified lid -> (
+        match Hashtbl.find_opt definitions lid with
+        | Some (Enum cases) -> Some cases
+        | _ -> None)
+    | _ -> None
+  in
+  let enum_number ty tag =
+    Option.bind (cases ty) (fun cases ->
+        let rec find next = function
+          | [] -> None
+          | (name, value) :: rest ->
+              let value = Option.value ~default:next value in
+              if name = tag then
+                Some value
+              else
+                find (Z.succ value) rest
+        in
+        find Z.zero cases)
+  in
+  let enum_byte ty number =
+    Option.bind (cases ty) (fun cases ->
+        let rec find next = function
+          | [] -> None
+          | (tag, value) :: rest ->
+              let value = Option.value ~default:next value in
+              if Z.equal value number then
+                Some (with_type ty (EEnum tag))
+              else
+                find (Z.succ value) rest
+        in
+        find Z.zero cases)
+  in
+  let array_field = function
+    | TQualified lid -> (
+        match Hashtbl.find_opt definitions lid with
+        | Some (Flat [ (Some field, ((TArray _ as ty), _)) ]) -> Some (field, ty)
+        | _ -> None)
+    | _ -> None
+  in
+  let repack target source =
+    if source.typ = target then
+      Some source
+    else
+      match
+        array_field source.typ, array_field target, source.node
+      with
+      | ( Some (source_name, TArray (TInt UInt8, (_, length))),
+          Some (target_name, (TArray (element, (_, count)) as array)),
+          EFlat [ (Some field, { node = EBufCreateL (Stack, bytes); _ }) ] )
+        when source_name = field && length = count -> (
+          let rec convert = function
+            | [] -> Some []
+            | { node = EConstant (UInt8, byte); _ } :: rest -> (
+                try
+                  let number = Z.of_string byte in
+                  if Z.sign number < 0 || Z.gt number (Z.of_int 255) then
+                    None
+                  else
+                    Option.bind (enum_byte element number) (fun value ->
+                        Option.map (fun rest -> value :: rest) (convert rest))
+                with Invalid_argument _ -> None)
+            | _ -> None
+          in
+          try
+            if not (Z.equal (Z.of_int (List.length bytes)) (Z.of_string length)) then
+              None
+            else
+              Option.map
+                (fun values ->
+                  with_type target
+                    (EFlat [ Some target_name, with_type array (EBufCreateL (Stack, values)) ]))
+                (convert bytes)
+          with Invalid_argument _ -> None)
+      | _ -> None
+  in
+  let remaining = ref 0 in
+  let rec evaluate active bindings e =
+    decr remaining;
+    if !remaining < 0 then
+      None
+    else
+      let eval = evaluate active bindings in
+      let all values =
+        let rec loop acc = function
+          | [] -> Some (List.rev acc)
+          | value :: rest -> Option.bind (eval value) (fun value -> loop (value :: acc) rest)
+        in
+        loop [] values
+      in
+      let result =
+        match e.node with
+        | EConstant _ | EBool _ | EEnum _ | EUnit -> Some e
+        | EBound index -> List.nth_opt bindings index
+        | EQualified lid when not (Krml.Idents.LidSet.mem lid active) ->
+            Option.bind (Hashtbl.find_opt globals lid)
+              (evaluate (Krml.Idents.LidSet.add lid active) [])
+        | ELet (_, initial, body) ->
+            Option.bind (eval initial) (fun initial -> evaluate active (initial :: bindings) body)
+        | EIfThenElse (condition, yes, no) ->
+            Option.bind (eval condition) (fun condition ->
+                match condition.node with
+                | EBool true -> eval yes
+                | EBool false -> eval no
+                | _ -> None)
+        | EFlat fields ->
+            Option.map
+              (fun values ->
+                {
+                  e with
+                  node = EFlat (List.map2 (fun (name, _) value -> name, value) fields values);
+                })
+              (all (List.map snd fields))
+        | EBufCreateL (Stack, values) ->
+            Option.map (fun values -> { e with node = EBufCreateL (Stack, values) }) (all values)
+        | EField (base, field) ->
+            Option.bind (eval base) (fun base ->
+                match base.node with
+                | EFlat fields -> List.assoc_opt (Some field) fields
+                | _ -> None)
+        | EAddrOf value -> Option.map (fun value -> { e with node = EAddrOf value }) (eval value)
+        | ECast (value, target) ->
+            Option.bind (eval value) (fun value ->
+                match value.typ, target with
+                | TBuf _, TBuf _ -> Some { e with node = ECast (value, target) }
+                | _ when value.typ = target -> Some value
+                | _ -> None)
+        | EBufRead (pointer, { node = EZeroForDeref _ | EConstant (_, "0"); _ }) ->
+            Option.bind (eval pointer) (fun pointer ->
+                let rec storage pointer =
+                  match pointer.node with
+                  | EAddrOf value -> Some value
+                  | ECast (value, _) -> storage value
+                  | _ -> None
+                in
+                Option.bind (storage pointer) (repack e.typ))
+        | EApp
+            ( ({ node = EOp ((Eq | Neq), _) | EPolyComp ((PEq | PNeq), _); _ } as comparison),
+              [ left; right ] ) ->
+            Option.bind (eval left) (fun left ->
+                Option.bind (eval right) (fun right ->
+                    let equal =
+                      match left.node, right.node with
+                      | EEnum a, EEnum b when left.typ = right.typ ->
+                          Option.bind (enum_number left.typ a) (fun a ->
+                              Option.map (Z.equal a) (enum_number right.typ b))
+                      | EConstant (width, a), EConstant (other, b) when width = other -> (
+                          try Some (Z.equal (Z.of_string a) (Z.of_string b))
+                          with Invalid_argument _ -> None)
+                      | EBool a, EBool b -> Some (a = b)
+                      | _ -> None
+                    in
+                    let negate =
+                      match comparison.node with
+                      | EOp (Neq, _) | EPolyComp (PNeq, _) -> true
+                      | _ -> false
+                    in
+                    Option.map
+                      (fun equal ->
+                        {
+                          e with
+                          node =
+                            EBool
+                              (if negate then
+                                 not equal
+                               else
+                                 equal);
+                        })
+                      equal))
+        | _ -> None
+      in
+      result
+  in
+  let rec literal e =
+    match e.node with
+    | EConstant _ | EBool _ | EEnum _ | EUnit -> true
+    | EFlat fields -> List.for_all (fun (_, value) -> literal value) fields
+    | EBufCreateL (Stack, values) -> List.for_all literal values
+    | _ -> false
+  in
+  List.map
+    (fun (name, declarations) ->
+      ( name,
+        List.map
+          (function
+            | DGlobal (flags, lid, 0, typ, body) as declaration -> (
+                (* Bound analysis work; exhausting the budget leaves the original initializer intact. *)
+                remaining := 100000;
+                match evaluate (Krml.Idents.LidSet.singleton lid) [] body with
+                | Some value when literal value && value.typ = typ ->
+                    DGlobal (flags, lid, 0, typ, value)
+                | _ -> declaration)
+            | declaration -> declaration)
+          declarations ))
     files
 
 let drop_unused_type files =

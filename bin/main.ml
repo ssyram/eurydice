@@ -282,6 +282,8 @@ Supported options:|}
   (* Run this again to detect asserts revealed by a preceding pass. *)
   let files = Eurydice.Cleanup2.recognize_asserts#visit_files () files in
   Eurydice.Logging.log "Phase2.3" "%a" pfiles files;
+  let files = Eurydice.Cleanup2.materialize_global_constants files in
+  Eurydice.Logging.log "Phase2.31Constants" "%a" pfiles files;
   let files = Eurydice.Cleanup2.remove_trivial_ite#visit_files () files in
   let files = Eurydice.Cleanup2.recover_asserts_before_abort#visit_files () files in
   let files = Eurydice.Cleanup2.remove_unreachable_after_terminal#visit_files () files in
