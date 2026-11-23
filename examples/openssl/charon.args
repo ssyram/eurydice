@@ -211,3 +211,5 @@
 --include=core::intrinsics::AtomicOrdering
 --include=core::cell::_::get
 --include=alloc::string::_::push_str
+--include=alloc::string::_::push
+--include=alloc::string::_::reserve
