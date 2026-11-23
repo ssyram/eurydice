@@ -2047,6 +2047,49 @@ let union_names files =
     of inventing a physical field or silently changing pointer identity. *)
 let erase_unit_union_fields rust_unions files =
   let open Krml in
+  let exception Unknown_storage in
+  let definitions =
+    Helpers.build_map files (fun map -> function
+      | DType (lid, _, 0, 0, definition) -> Hashtbl.replace map lid definition
+      | _ -> ())
+  in
+  (* Build the actual retained C aggregate shape. A scalar {0} nested inside a union of
+     structs triggers GCC's missing-braces warning even though it zeroes the storage. *)
+  let rec inactive_storage seen typ =
+    let make node = with_type typ node in
+    match typ with
+    | TInt width -> make (EConstant (width, "0"))
+    | TBool -> make (EBool false)
+    | TBuf _ -> make EBufNull
+    | TUnit -> Helpers.eunit
+    | TArray (element, (_, count)) ->
+        make
+          (EBufCreateL
+             ( Eternal,
+               if count = "0" then
+                 []
+               else
+                 [ inactive_storage seen element ] ))
+    | TQualified lid when not (List.mem lid seen) ->
+        begin match Hashtbl.find_opt definitions lid with
+        | Some definition -> inactive_definition (lid :: seen) typ definition
+        | None -> raise Unknown_storage
+        end
+    | TAnonymous definition -> inactive_definition seen typ definition
+    | _ -> raise Unknown_storage
+  and inactive_definition seen typ = function
+    | Abbrev target -> { (inactive_storage seen target) with typ }
+    | Flat fields ->
+        with_type typ
+          (EFlat (List.map (fun (name, (field, _)) -> name, inactive_storage seen field) fields))
+    | Union fields ->
+        begin match List.filter (fun (_, typ) -> typ <> TUnit) fields with
+        | (name, field) :: _ -> with_type typ (EFlat [ Some name, inactive_storage seen field ])
+        | _ -> raise Unknown_storage
+        end
+    | Enum ((tag, _) :: _) -> with_type typ (EEnum tag)
+    | _ -> raise Unknown_storage
+  in
   let fields =
     Helpers.build_map files (fun map -> function
       | DType (lid, _, 0, 0, Union fields) when Idents.LidSet.mem lid rust_unions ->
@@ -2093,8 +2136,13 @@ let erase_unit_union_fields rust_unions files =
           Helpers.with_unit (ESequence [ discard_place (self#visit_expr_w () base); Helpers.eunit ])
       | EFlat [ (Some field, value) ] when erased e field ->
           let value = self#visit_expr_w () value in
-          let zero = with_type (TInt UInt8) (EConstant (UInt8, "0")) in
-          let initial = with_type e.typ (EFlat [ None, zero ]) in
+          let initial =
+            try inactive_storage [] e.typ
+            with Unknown_storage ->
+              (* Preserve the existing initializer for unexpanded or native member types. *)
+              let zero = with_type (TInt UInt8) (EConstant (UInt8, "0")) in
+              with_type e.typ (EFlat [ None, zero ])
+          in
           if Helpers.is_readonly_c_expression value then
             initial
           else
