@@ -3731,6 +3731,26 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
               K.with_type t_to (K.EFlat [ Some "ptr", pointer; Some "meta", metadata ])
           | _ -> failwith "Unsupported nested trait-object unsizing representation"
           end
+      | MetaLength cg, TBuf (K.TCgApp (K.TApp (lid_arr, [ K.TInt UInt8 ]), _), source_const), _
+        when lid_arr = Builtin.arr
+             &&
+             match t_to with
+             | K.TApp (lid, [ element; K.TInt SizeT ]) ->
+                 is_dst_ref lid && element = Builtin.c_char_t
+             | _ -> false ->
+          (* Evaluated string constants can unsize byte-array storage directly to str. Its C
+             element is char, not uint8_t; retain the data address and explicit byte length. *)
+          let const =
+            match t_to with
+            | K.TApp (lid, _) -> lid = Builtin.dst_ref_shared
+            | _ -> assert false
+          in
+          if source_const && not const then
+            failwith "String unsizing cannot turn shared storage mutable";
+          let pointer_type = K.TBuf (Builtin.c_char_t, const) in
+          let ptr = K.with_type pointer_type (K.ECast (e, pointer_type)) in
+          let len = expression_of_const_generic env cg in
+          Builtin.dst_new ~const ~len ~ptr Builtin.c_char_t
       | MetaLength cg, TBuf (t_from_base, const), Some (lid2, t_u)
         when destruct_named_typ t_from_base = Some lid2 ->
           (* Cast from a struct whose last field is `t data[n]` to a struct whose last field is
