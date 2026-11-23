@@ -4770,6 +4770,22 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
             zero_bit_count env Builtin.trailing_zeros64 operand dest.ty
         | Some ("ctlz" | "ctlz_nonzero"), [ operand ] ->
             zero_bit_count env Builtin.leading_zeros64 operand dest.ty
+        | Some "select_unpredictable", [ condition; left; right ] ->
+            let condition = expression_of_operand env condition in
+            let left = expression_of_operand env left and right = expression_of_operand env right in
+            let output = typ_of_ty env dest.ty in
+            if condition.typ <> K.TBool || left.typ <> output || right.typ <> output then
+              failwith "select_unpredictable requires a bool and two matching value types";
+            (* Rust evaluates all operands before selection. Keep that order, even when the
+               condition becomes known; choosing one value must not erase the other evaluation. *)
+            let c, condition_ref = Krml.Helpers.mk_binding "condition" K.TBool in
+            let a, left_ref = Krml.Helpers.mk_binding "left" output in
+            let b, right_ref = Krml.Helpers.mk_binding "right" output in
+            Some
+              (Krml.Helpers.nest
+                 [ c, condition; a, left; b, right ]
+                 output
+                 (K.with_type output (K.EIfThenElse (condition_ref, left_ref, right_ref))))
         | Some "exact_div", [ left; right ] ->
             let left = expression_of_operand env left and right = expression_of_operand env right in
             begin match left.typ, right.typ with
