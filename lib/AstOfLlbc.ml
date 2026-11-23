@@ -5845,11 +5845,17 @@ let is_box_pointer_conversion env (decl : C.fun_decl) =
        [
          "alloc::boxed::{Box}::from_raw";
          "alloc::boxed::{Box}::into_raw";
+         "alloc::boxed::{Box}::from_non_null";
+         "alloc::boxed::{Box}::into_non_null";
          "alloc::boxed::{Box}::assume_init";
          "alloc::boxed::{alloc::boxed::Box<@T>}::from_raw";
          "alloc::boxed::{alloc::boxed::Box<@T>}::into_raw";
+         "alloc::boxed::{alloc::boxed::Box<@T>}::from_non_null";
+         "alloc::boxed::{alloc::boxed::Box<@T>}::into_non_null";
          "alloc::boxed::{alloc::boxed::Box<@T, alloc::alloc::Global>}::from_raw";
          "alloc::boxed::{alloc::boxed::Box<@T, alloc::alloc::Global>}::into_raw";
+         "alloc::boxed::{alloc::boxed::Box<@T, alloc::alloc::Global>}::from_non_null";
+         "alloc::boxed::{alloc::boxed::Box<@T, alloc::alloc::Global>}::into_non_null";
          "alloc::boxed::{alloc::boxed::Box<core::mem::maybe_uninit::MaybeUninit<@T>>}::assume_init";
          "alloc::boxed::{alloc::boxed::Box<core::mem::maybe_uninit::MaybeUninit<@T>, \
           alloc::alloc::Global>}::assume_init";
@@ -5861,13 +5867,65 @@ let box_pointer_conversion env (decl : C.fun_decl) =
   let env = { env with generic_params = decl.generics } in
   let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
   let output, inputs = Krml.Helpers.flatten_arrow signature in
+  (* NonNull is an extracted wrapper, not a different allocation. Validate its field before
+     projecting or rebuilding it, including the pointer's DST metadata when present. *)
+  let nonnull_field = function
+    | C.TAdt reference
+      when Charon.NameMatcher.match_pattern_with_type_decl_id env.name_ctx RustNames.config
+             (Charon.NameMatcher.mk_empty_maps ())
+             (Charon.NameMatcher.parse_pattern "core::ptr::non_null::NonNull<@>")
+             reference.id reference.builtin reference.generics ->
+        let args = Charon.Substitute.type_decl_ref_generics env.crate.type_decls reference in
+        begin match (env.get_nth_type reference.id).kind with
+        | C.Struct [ field ] ->
+            let ty =
+              C.tsubst
+                (List.map (fun (c : C.constant_expr) -> c.kind) args.const_generics)
+                args.types field.field_ty
+            in
+            let rec raw_pointer = function
+              | C.TRawPtr _ -> true
+              | C.TPattern (ty, _) -> raw_pointer ty
+              | _ -> false
+            in
+            if not (raw_pointer ty) then
+              failwith "NonNull ownership conversion requires an extracted raw-pointer field";
+            Some (struct_field_name 0 field, typ_of_ty env ty)
+        | _ -> failwith "NonNull ownership conversion requires its extracted single-field struct"
+        end
+    | _ -> None
+  in
+  let pointer_cast output value =
+    match value.K.typ, output with
+    | K.TBuf _, K.TBuf _ -> cast_raw_pointer output value
+    | K.TApp (source, [ base; metadata ]), K.TApp (target, [ element; target_metadata ])
+      when is_dst_ref source && is_dst_ref target && metadata = target_metadata ->
+        (* Operands here are only parameters or their wrapper fields, so projecting both fields
+           does not duplicate evaluation. Avoid introducing a temporary before Cleanup1. *)
+        let source_pointer = K.TBuf (base, source = Builtin.dst_ref_shared) in
+        let target_pointer = K.TBuf (element, target = Builtin.dst_ref_shared) in
+        let pointer = K.with_type source_pointer (K.EField (value, "ptr")) in
+        K.with_type output
+          (K.EFlat
+             [
+               Some "ptr", K.with_type target_pointer (K.ECast (pointer, target_pointer));
+               Some "meta", K.with_type metadata (K.EField (value, "meta"));
+             ])
+    | _ -> failwith "Incompatible ownership conversion pointer metadata"
+  in
   let body =
-    match inputs with
-    | [ input ] when input = output -> K.with_type output (K.EBound 0)
-    | [ (K.TBuf _ as input) ]
-      when match output with
-           | K.TBuf _ -> true
-           | _ -> false -> K.with_type output (K.ECast (K.with_type input (K.EBound 0), output))
+    match decl.signature.inputs, inputs with
+    | [ rust_input ], [ input ] ->
+        let value = K.with_type input (K.EBound 0) in
+        begin match nonnull_field rust_input, nonnull_field decl.signature.output with
+        | Some (field, pointer), None ->
+            pointer_cast output (K.with_type pointer (K.EField (value, field)))
+        | None, Some (field, pointer) ->
+            K.with_type output (K.EFlat [ Some field, pointer_cast pointer value ])
+        | None, None when input = output -> value
+        | None, None -> pointer_cast output value
+        | _ -> failwith "Unexpected NonNull-to-NonNull Box ownership conversion"
+        end
     | _ -> failwith "Unsupported Box pointer conversion representation"
   in
   K.DFunction
