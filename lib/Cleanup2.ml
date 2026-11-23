@@ -2524,6 +2524,9 @@ let inline_global_initializer_calls files =
         List.map
           (function
             | DGlobal (flags, lid, n, typ, body) ->
+                (* Charon initializer bodies can themselves contain early returns, without a
+                   helper call to expand. Give them the same value/continuation normalization. *)
+                let body = value_body body None in
                 DGlobal (flags, lid, n, typ, visitor#visit_expr_w Idents.LidSet.empty body)
             | decl -> decl)
           decls ))
