@@ -5101,6 +5101,78 @@ let box_pointer_conversion env (decl : C.fun_decl) =
       List.map (Krml.Helpers.fresh_binder "pointer") inputs,
       body )
 
+(** Recognize the Global allocation-only Box constructor, not custom allocator variants. *)
+let is_box_uninit env (decl : C.fun_decl) =
+  let name =
+    match List.rev decl.item_meta.name with
+    | C.PeInstantiated _ :: rest -> List.rev rest
+    | _ -> decl.item_meta.name
+  in
+  List.exists
+    (fun pattern ->
+      Charon.NameMatcher.match_name env.name_ctx RustNames.config
+        (Charon.NameMatcher.parse_pattern pattern)
+        name)
+    [
+      "alloc::boxed::{Box}::new_uninit";
+      "alloc::boxed::{alloc::boxed::Box<@T, alloc::alloc::Global>}::new_uninit";
+    ]
+
+(** Allocate known monomorphic MaybeUninit storage without reading or initializing it. The runtime
+    validates Rust size/alignment against the translated C object; missing layouts fail explicitly.
+    Zero-sized objects retain aligned non-null dangling addresses without allocating. *)
+let box_uninit_definition env (decl : C.fun_decl) =
+  let open K in
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  if scheme.n <> 0 || scheme.n_cgs <> 0 || inputs <> [ TUnit ] then
+    failwith "Uninitialized Box allocation requires a monomorphic nullary signature";
+  let storage, rust_storage =
+    match output, decl.signature.output with
+    | TBuf (storage, false), C.TAdt ({ builtin = Some C.TBox; _ } as tref) ->
+        let args = Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref in
+        storage, List.hd args.types
+    | _ -> failwith "Uninitialized Box allocation requires sized owned storage"
+  in
+  let layout =
+    match rust_storage with
+    | C.TAdt { id; _ } -> (env.get_nth_type id).layout
+    | _ -> failwith "Missing MaybeUninit storage layout"
+  in
+  let query choose =
+    let values =
+      List.map
+        (fun (_, layout) ->
+          match (choose layout).C.chosen with
+          | Some (C.SizeExprConstant { kind = C.CInteger value; _ }) ->
+              Some (expression_of_integer_value value)
+          | _ -> None)
+        layout
+    in
+    match values with
+    | Some value :: rest when List.for_all (( = ) (Some value)) rest -> value
+    | _ -> failwith "Missing or target-dependent uninitialized Box layout"
+  in
+  let size = query (fun layout -> layout.C.size) in
+  let alignment = query (fun layout -> layout.C.align) in
+  let stride =
+    with_type (TInt SizeT)
+      (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ storage ], [ Krml.Helpers.eunit ]))
+  in
+  let body =
+    with_type output
+      (EApp (Builtin.expr_of_builtin_t Builtin.box_uninit [ storage ], [ size; alignment; stride ]))
+  in
+  DFunction
+    ( None,
+      flags_of_meta decl.item_meta,
+      0,
+      0,
+      output,
+      lid_of_name env decl.item_meta.name,
+      [ Krml.Helpers.fresh_binder "unit" TUnit ],
+      body )
+
 (** Lower a monomorphic Rust atomic_load intrinsic without weakening its memory order. Only integer
     and thin-pointer representations supported by the C builtins are accepted. Uninstantiated
     orderings, invalid load orders and 64-bit integers on 32-bit targets fail explicitly. *)
@@ -5344,6 +5416,8 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
       Some (vector_definition env decl operation)
   | IdFun id when is_box_pointer_conversion env (env.get_nth_function id) ->
       Some (box_pointer_conversion env (env.get_nth_function id))
+  | IdFun id when is_box_uninit env (env.get_nth_function id) ->
+      Some (box_uninit_definition env (env.get_nth_function id))
   | IdFun id
     when match (env.get_nth_function id).body with
          | C.IntrinsicBody ("atomic_load", _) -> true

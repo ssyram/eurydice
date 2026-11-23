@@ -700,6 +700,16 @@ let promise_alignment =
     arg_names = [ "pointer"; "alignment" ];
   }
 
+(** Allocate sized uninitialized Global storage with checked Rust/C layout. *)
+let box_uninit =
+  {
+    name = [ "Eurydice" ], "box_uninit";
+    typ = Krml.Helpers.fold_arrow [ TInt SizeT; TInt SizeT; TInt SizeT ] (TBuf (TBound 0, false));
+    n_type_args = 1;
+    cg_args = [];
+    arg_names = [ "size"; "alignment"; "stride" ];
+  }
+
 let box_new =
   {
     name = [ "Eurydice" ], "box_new";
@@ -1677,6 +1687,7 @@ let builtin_funcs =
     checked_arithmetic Krml.Constant.Sub PtrdiffT;
     checked_arithmetic Krml.Constant.Mult PtrdiffT;
     box_new;
+    box_uninit;
     empty_array;
     replace;
     bitand_pv_u8;
