@@ -2387,6 +2387,20 @@ let inline_global_initializer_calls files =
     | EIfThenElse (condition, yes, no) ->
         let yes = value_body yes continuation and no = value_body no continuation in
         with_type yes.typ (EIfThenElse (condition, yes, no))
+    | EMatch (flavor, scrutinee, branches) ->
+        let branches =
+          List.map
+            (fun (binders, pattern, body) ->
+              let continuation = Option.map (DeBruijn.lift (List.length binders)) continuation in
+              binders, pattern, value_body body continuation)
+            branches
+        in
+        let typ =
+          match branches with
+          | (_, _, body) :: _ -> body.typ
+          | [] -> expression.typ
+        in
+        with_type typ (EMatch (flavor, scrutinee, branches))
     | ELet (binder, initial, body) ->
         let body = value_body body (Option.map (DeBruijn.lift 1) continuation) in
         with_type body.typ (ELet (binder, initial, body))
@@ -2465,8 +2479,9 @@ let inline_global_initializer_calls files =
         | EReturn _
         | EBreak
         | EContinue
-        | EAbort _
         | EAny -> true
+        (* A conditional abort is a value-level terminal branch, not a stateful computation.
+           Keep it in the expanded template so a failed precondition cannot become success. *)
         | _ -> super#visit_expr env e
     end
   in
