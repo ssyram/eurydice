@@ -4332,12 +4332,8 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
   | Return ->
       let e = expression_of_var_id env ret_var in
       K.(with_type TAny (EReturn e))
-  | Break n ->
-      assert (n = 0);
-      K.(with_type TAny EBreak)
-  | Continue n ->
-      assert (n = 0);
-      K.(with_type TAny EContinue)
+  | Break n -> LoopControl.jump false n
+  | Continue n -> LoopControl.jump true n
   | Nop -> Krml.Helpers.eunit
   | Switch (({ scrutinee = SwitchValue op; _ } as data), blocks) ->
       begin match C.switch_as_if data with

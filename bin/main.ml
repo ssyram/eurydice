@@ -151,6 +151,7 @@ Supported options:|}
         Eurydice.AstOfLlbc.file_of_crate llbc)
       !files
   in
+  let input_files = Eurydice.LoopControl.lower input_files in
 
   let source_order =
     (* Register all the lids we can find, in the order given by Charon's
