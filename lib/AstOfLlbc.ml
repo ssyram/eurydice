@@ -4510,7 +4510,8 @@ let vector_operation env (decl : C.fun_decl) =
         if
           (matches ("alloc::vec::{alloc::vec::Vec<@T, alloc::alloc::Global>}::" ^ operation)
           || matches ("alloc::vec::{alloc::vec::Vec<@T>}::" ^ operation))
-          && ((not (List.mem operation [ "new"; "with_capacity" ])) || decl.generics.types = [])
+          && ((not (List.mem operation [ "new"; "with_capacity"; "with_capacity_in" ]))
+             || decl.generics.types = [])
         then
           Some operation
         else
@@ -4518,6 +4519,7 @@ let vector_operation env (decl : C.fun_decl) =
       [
         "new";
         "with_capacity";
+        "with_capacity_in";
         "push";
         "reserve";
         "extend_from_slice";
@@ -4565,6 +4567,7 @@ let vector_definition env (decl : C.fun_decl) operation =
     match output, inputs with
     | TApp (lid, [ t ]), [ TUnit ] when lid = Builtin.vec -> t
     | TApp (lid, [ t ]), [ TInt SizeT ] when lid = Builtin.vec -> t
+    | TApp (lid, [ t ]), [ TInt SizeT; _ ] when lid = Builtin.vec -> t
     | _, [ TBuf (TApp (lid, [ t ]), _) ] when lid = Builtin.vec -> t
     | TUnit, [ TBuf (TApp (lid, [ t ]), false); TInt SizeT ] when lid = Builtin.vec -> t
     | TUnit, [ TBuf (TApp (lid, [ t ]), false); value ] when lid = Builtin.vec && value = t -> t
@@ -4580,7 +4583,7 @@ let vector_definition env (decl : C.fun_decl) operation =
   let receiver = with_type (List.hd inputs) (EBound (List.length inputs - 1)) in
   let body =
     match operation with
-    | "new" | "with_capacity" | "push" | "reserve" | "extend_from_slice" ->
+    | "new" | "with_capacity" | "with_capacity_in" | "push" | "reserve" | "extend_from_slice" ->
         if scheme.n <> 0 || scheme.n_cgs <> 0 then
           failwith "Vector construction requires monomorphic Rust layout";
         let rust_element =
@@ -4718,8 +4721,8 @@ let vector_definition env (decl : C.fun_decl) operation =
           (* Restrict allocated elements to representations whose C stride preserves Rust
              alignment. Arbitrary ADTs and tuples can change layout during datatype erasure. *)
           let rec compatible = function
-            | C.TScalar (C.TInteger (C.Signed I128 | C.Unsigned U128)) -> false
-            | C.TScalar _ | C.TRef _ | C.TRawPtr _ | C.TFnPtr _ | C.TFnDef _ | C.TNever -> true
+            | C.TFnDef _ | C.TScalar (C.TInteger (C.Signed I128 | C.Unsigned U128)) -> false
+            | C.TScalar _ | C.TRef _ | C.TRawPtr _ | C.TFnPtr _ | C.TNever -> true
             | C.TArray (item, _, _) | C.TPattern (item, _) -> compatible item
             | C.TAdt { id; builtin = None; _ } ->
                 let sizes =
@@ -4748,7 +4751,7 @@ let vector_definition env (decl : C.fun_decl) operation =
               (EApp (Builtin.expr_of_builtin_t Builtin.sizeof [ element ], [ Krml.Helpers.eunit ]))
           in
           app Builtin.vec_with_capacity
-            [ with_type (TInt SizeT) (EBound 0); size; alignment; stride ]
+            [ with_type (TInt SizeT) (EBound (List.length inputs - 1)); size; alignment; stride ]
         end
     | "len" -> app Builtin.vec_length [ receiver ]
     | "capacity" ->

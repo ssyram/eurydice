@@ -213,3 +213,6 @@
 --include=alloc::string::_::push_str
 --include=alloc::string::_::push
 --include=alloc::string::_::reserve
+--include=alloc::slice::_::to_vec
+--include=alloc::slice::_::to_vec_in
+--include=alloc::slice::_::to_owned
