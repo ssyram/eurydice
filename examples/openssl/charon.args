@@ -216,3 +216,8 @@
 --include=alloc::slice::_::to_vec
 --include=alloc::slice::_::to_vec_in
 --include=alloc::slice::_::to_owned
+--include=alloc::str::_::to_owned
+--include=alloc::string::_::to_string
+--include=alloc::string::_::spec_to_string
+--include=alloc::vec::_::from
+--include=alloc::string::_::from
