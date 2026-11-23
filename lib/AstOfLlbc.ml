@@ -6492,8 +6492,80 @@ let repeat_u16_definition env (decl : C.fun_decl) =
           body )
   | _ -> failwith "Unsupported usize::repeat_u16 signature or target width"
 
+(** Connect Rust's native Global deallocation boundary to the same host hook as Box and Vec. The
+    caller owns a nonzero allocation and has already destroyed its contents. Accept only the closed
+    compiler shim ABI and extracted NonNull byte-pointer storage; never guess an aggregate
+    representation or a custom allocator method from a mangled linker symbol. *)
+let global_deallocator_definition env (decl : C.fun_decl) =
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  match decl.signature.inputs, inputs, output with
+  | [ pointer_type; _; _ ], [ input; K.TInt SizeT; alignment ], K.TUnit
+    when scheme.n = 0 && scheme.n_cgs = 0 ->
+      let pointer = K.with_type input (K.EBound 2) in
+      let rec byte_pointer ty value =
+        match ty with
+        | C.TRawPtr (C.TScalar (C.TInteger (Unsigned U8)), _) -> value
+        | C.TPattern (inner, _) -> byte_pointer inner value
+        | _ -> failwith "Global deallocator requires a thin byte pointer"
+      in
+      let pointer =
+        match pointer_type with
+        | C.TRawPtr _ -> byte_pointer pointer_type pointer
+        | C.TAdt reference
+          when Charon.NameMatcher.match_pattern_with_type_decl_id env.name_ctx RustNames.config
+                 (Charon.NameMatcher.mk_empty_maps ())
+                 (Charon.NameMatcher.parse_pattern "core::ptr::non_null::NonNull<@>")
+                 reference.id reference.builtin reference.generics ->
+            let args = Charon.Substitute.type_decl_ref_generics env.crate.type_decls reference in
+            begin match (env.get_nth_type reference.id).kind with
+            | C.Struct [ field ] ->
+                let field_type =
+                  C.tsubst
+                    (List.map (fun (c : C.constant_expr) -> c.kind) args.const_generics)
+                    args.types field.field_ty
+                in
+                byte_pointer field_type
+                  (K.with_type (typ_of_ty env field_type)
+                     (K.EField (pointer, struct_field_name 0 field)))
+            | _ -> failwith "Global deallocator requires an extracted NonNull pointer field"
+            end
+        | _ -> failwith "Unsupported Global deallocator pointer representation"
+      in
+      let byte = K.TInt UInt8 in
+      let pointer = K.with_type (K.TBuf (byte, false)) (K.ECast (pointer, K.TBuf (byte, false))) in
+      let body =
+        K.with_type K.TUnit
+          (K.EApp
+             ( Builtin.expr_of_builtin_t Builtin.free_storage [ byte ],
+               [ pointer; Krml.Helpers.etrue ] ))
+      in
+      K.DFunction
+        ( None,
+          [ Private ],
+          0,
+          0,
+          output,
+          lid_of_name env decl.item_meta.name,
+          [
+            Krml.Helpers.fresh_binder "pointer" input;
+            Krml.Helpers.fresh_binder "size" (K.TInt SizeT);
+            Krml.Helpers.fresh_binder "alignment" alignment;
+          ],
+          body )
+  | _ -> failwith "Unsupported native Global deallocator signature"
+
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
+  | IdFun id
+    when let decl = env.get_nth_function id in
+         (not decl.item_meta.is_local) && decl.signature.abi = C.AbiRust
+         && pure_lid_of_name env (pure_c_name decl.item_meta.name)
+            = ([ "alloc"; "alloc" ], "__rust_dealloc")
+         && begin match decl.body with
+         | C.ExternBody _ -> true
+         | _ -> false
+         end -> Some (global_deallocator_definition env (env.get_nth_function id))
   | IdFun id when Option.is_some (cstring_destructor env (env.get_nth_function id)) ->
       cstring_destructor env (env.get_nth_function id)
   | IdFun id when Option.is_some (boxed_slice_destructor env (env.get_nth_function id)) ->
