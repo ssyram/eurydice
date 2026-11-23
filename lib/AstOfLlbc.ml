@@ -2762,6 +2762,84 @@ let representation_wrapper_transmute env operand destination =
       in
       wrap [] destination)
 
+(** Decode only Rust's documented integer niche for Option<NonZero<T>>. Other Option layouts and
+    wide scalar representations remain unsupported. Bind the integer once before testing the niche
+    and rebuilding the nonzero wrappers; never reinterpret a C tagged union as an integer. *)
+let nonzero_option_transmute env operand destination =
+  let source = ty_of_operand operand in
+  let matches pattern (tref : C.type_decl_ref) =
+    Charon.NameMatcher.match_pattern_with_type_decl_id env.name_ctx RustNames.config
+      (Charon.NameMatcher.mk_empty_maps ())
+      (Charon.NameMatcher.parse_pattern pattern)
+      tref.C.id tref.builtin tref.generics
+  in
+  let argument tref =
+    let args = Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref in
+    match args.types with
+    | [ item ] -> Some item
+    | _ -> None
+  in
+  let nonzero =
+    match destination with
+    | C.TAdt option when matches "core::option::Option<@>" option ->
+        begin match argument option with
+        | Some (C.TAdt nonzero as ty)
+          when matches "core::num::nonzero::NonZero<@>" nonzero && argument nonzero = Some source ->
+            Some ty
+        | _ -> None
+        end
+    | _ -> None
+  in
+  match nonzero, source, typ_of_ty env source with
+  | Some nonzero, C.TScalar (C.TInteger _), K.TInt width
+    when List.mem width
+           [ UInt8; UInt16; UInt32; UInt64; Int8; Int16; Int32; Int64; SizeT; PtrdiffT ] ->
+      let rec wrap seen ty value =
+        if ty = source then
+          Some value
+        else if List.mem ty seen then
+          None
+        else
+          match
+            ty
+          with
+          | C.TPattern (inner, _) -> wrap (ty :: seen) inner value
+          | C.TAdt tref ->
+              let decl = env.get_nth_type tref.id in
+              begin match decl.kind with
+              | C.Struct [ field ] ->
+                  let args = Charon.Substitute.type_decl_ref_generics env.crate.type_decls tref in
+                  let field_ty =
+                    C.tsubst
+                      (List.map (fun (c : C.constant_expr) -> c.kind) args.const_generics)
+                      args.types field.field_ty
+                  in
+                  Option.map
+                    (fun inner ->
+                      K.with_type (typ_of_ty env ty)
+                        (K.EFlat [ Some (struct_field_name 0 field), inner ]))
+                    (wrap (ty :: seen) field_ty value)
+              | _ -> None
+              end
+          | _ -> None
+      in
+      let value = expression_of_operand env operand in
+      let binder, local = Krml.Helpers.mk_binding "nonzero_niche" value.K.typ in
+      Option.map
+        (fun wrapped ->
+          let output = typ_of_ty env destination in
+          let zero = K.with_type value.typ (K.EConstant (width, "0")) in
+          let body =
+            K.with_type output
+              (K.EIfThenElse
+                 ( mk_op_app Krml.Constant.Eq local [ zero ],
+                   K.with_type output (K.ECons ("None", [])),
+                   K.with_type output (K.ECons ("Some", [ wrapped ])) ))
+          in
+          Krml.Helpers.nest [ binder, value ] output body)
+        (wrap [] nonzero local)
+  | _ -> None
+
 (** Copy the object representation between sized integers and equal-sized byte arrays, or between
     fixed arrays of supported integers. Fresh locals keep evaluation single-shot and avoid aliasing
     violations. This runtime lowering is not a C static constant expression; aggregate layouts and
@@ -2934,9 +3012,13 @@ let representation_transmute env operand destination =
       end
 
 let expression_of_transmute env operand destination =
-  match union_payload_transmute env operand destination with
+  match nonzero_option_transmute env operand destination with
   | Some _ as result -> result
-  | None -> representation_transmute env operand destination
+  | None ->
+      begin match union_payload_transmute env operand destination with
+      | Some _ as result -> result
+      | None -> representation_transmute env operand destination
+      end
 
 (** Reverse bytes of fixed-width integers with unsigned shifts. Bind the argument once and return
     None for unsupported widths; no host endianness assumption is needed. *)
