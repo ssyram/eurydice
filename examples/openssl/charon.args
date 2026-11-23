@@ -210,3 +210,4 @@
 --include=core::sync::atomic::atomic_load
 --include=core::intrinsics::AtomicOrdering
 --include=core::cell::_::get
+--include=alloc::string::_::push_str
