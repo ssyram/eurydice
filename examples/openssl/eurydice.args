@@ -6,3 +6,7 @@ std::path::Path
 std::ffi::os_str::OsStr
 --forward-type
 core::error::Error::vtable
+--forward-type
+core::error::Request<'_>
+--forward-type
+core::error::Erased::vtable
