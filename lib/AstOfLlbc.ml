@@ -5749,8 +5749,31 @@ let cstring_borrow_definition env (decl : C.fun_decl) operation =
           body )
   | _ -> failwith "Unsupported CString borrow signature"
 
+(** Use Rust's conservative fallback for the nondeterministic optimization query. Its argument
+    remains an ordinary evaluated function argument; correctness cannot depend on a true result. *)
+let statically_known_definition env (decl : C.fun_decl) =
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  match inputs, output with
+  | [ input ], K.TBool ->
+      K.DFunction
+        ( None,
+          flags_of_meta decl.item_meta,
+          scheme.n_cgs,
+          scheme.n,
+          output,
+          lid_of_name env decl.item_meta.name,
+          [ Krml.Helpers.fresh_binder "argument" input ],
+          Krml.Helpers.efalse )
+  | _ -> failwith "Unsupported is_val_statically_known signature"
+
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
+  | IdFun id
+    when begin match (env.get_nth_function id).body with
+         | C.IntrinsicBody ("is_val_statically_known", _) -> true
+         | _ -> false
+         end -> Some (statically_known_definition env (env.get_nth_function id))
   | IdType id when RustNames.is_m128i env id -> None
   | IdFun id
     when begin match (env.get_nth_function id).body with
