@@ -5488,10 +5488,9 @@ let vector_destructor_definition env (decl : C.fun_decl) full =
       [ Krml.Helpers.fresh_binder "vector" input ],
       body )
 
-(** Supply Global Box<[T]> destruction when Rust's type structure proves T has no destructor.
-    Arbitrary ADTs and custom Drop are deliberately left on the extracted implementation path. This
-    handles erased box storage without inspecting the standard library's private fields. *)
-let boxed_slice_destructor env (decl : C.fun_decl) =
+(** Identify a closed Global Box drop-glue signature and recover its Rust pointee. Other allocators,
+    generic dictionaries and unrelated destructors must retain their extracted implementation. *)
+let global_box_destructor_element env (decl : C.fun_decl) =
   let matched =
     match decl.src, List.rev decl.item_meta.name with
     | C.TraitImplFun (_, trait_ref, item_id, _), C.PeInstantiated binder :: _ ->
@@ -5516,69 +5515,174 @@ let boxed_slice_destructor env (decl : C.fun_decl) =
   then
     None
   else
-    let rec dropless_storage = function
-      | C.TScalar _ | C.TRef _ | C.TRawPtr _ | C.TFnPtr _ -> Some true
-      | C.TFnDef _ -> Some false
-      | C.TPattern (ty, _) -> dropless_storage ty
-      | C.TArray (_, { kind = C.CInteger count; _ }, _)
-        when Z.equal (Charon.Scalars.get_val count) Z.zero -> Some false
-      | C.TArray (element, { kind = C.CInteger _; _ }, _) -> dropless_storage element
-      | C.TAdt ({ builtin = Some C.TTuple; _ } as reference) ->
-          let arguments = Charon.Substitute.type_decl_ref_generics env.crate.type_decls reference in
-          List.fold_left
-            (fun result ty ->
-              match result, dropless_storage ty with
-              | Some left, Some right -> Some (left || right)
-              | _ -> None)
-            (Some false) arguments.types
-      | _ -> None
-    in
-    match decl.signature.inputs with
+    match
+      decl.signature.inputs
+    with
     | [ C.TRef (_, C.TAdt ({ builtin = Some C.TBox; _ } as reference), C.RMut) ] ->
         let arguments = Charon.Substitute.type_decl_ref_generics env.crate.type_decls reference in
-        begin match arguments.types with
-        | C.TSlice (rust_element, _) :: _ ->
-            Option.bind (dropless_storage rust_element) (fun has_storage ->
+        List.nth_opt arguments.types 0
+    | _ -> None
+
+(** Supply Global Box<[T]> destruction when Rust's type structure proves T has no destructor.
+    Arbitrary ADTs and custom Drop are deliberately left on the extracted implementation path. This
+    handles erased box storage without inspecting the standard library's private fields. *)
+let boxed_slice_destructor env (decl : C.fun_decl) =
+  let rec dropless_storage = function
+    | C.TScalar _ | C.TRef _ | C.TRawPtr _ | C.TFnPtr _ -> Some true
+    | C.TFnDef _ -> Some false
+    | C.TPattern (ty, _) -> dropless_storage ty
+    | C.TArray (_, { kind = C.CInteger count; _ }, _)
+      when Z.equal (Charon.Scalars.get_val count) Z.zero -> Some false
+    | C.TArray (element, { kind = C.CInteger _; _ }, _) -> dropless_storage element
+    | C.TAdt ({ builtin = Some C.TTuple; _ } as reference) ->
+        let arguments = Charon.Substitute.type_decl_ref_generics env.crate.type_decls reference in
+        List.fold_left
+          (fun result ty ->
+            match result, dropless_storage ty with
+            | Some left, Some right -> Some (left || right)
+            | _ -> None)
+          (Some false) arguments.types
+    | _ -> None
+  in
+  match global_box_destructor_element env decl with
+  | Some (C.TSlice (rust_element, _)) ->
+      Option.bind (dropless_storage rust_element) (fun has_storage ->
+          let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+          let output, inputs = Krml.Helpers.flatten_arrow signature in
+          let element = typ_of_ty env rust_element in
+          match inputs with
+          | [ (K.TBuf ((K.TApp (dst, [ item; K.TInt SizeT ]) as storage), false) as input) ]
+            when is_dst_ref dst && item = element && output = K.TUnit && scheme.n = 0
+                 && scheme.n_cgs = 0 ->
+              let receiver = K.with_type input (K.EBound 0) in
+              let value = Krml.Helpers.mk_deref storage receiver.node in
+              let pointer = K.with_type (K.TBuf (element, false)) (K.EField (value, "ptr")) in
+              let length = K.with_type (K.TInt SizeT) (K.EField (value, "meta")) in
+              let allocated =
+                if has_storage then
+                  K.with_type K.TBool
+                    (K.EApp
+                       (Krml.Helpers.mk_op Neq (K.TInt SizeT), [ length; Krml.Helpers.zero_usize ]))
+                else
+                  K.with_type K.TBool (K.EBool false)
+              in
+              let body =
+                K.with_type K.TUnit
+                  (K.EApp
+                     ( Builtin.expr_of_builtin_t Builtin.free_storage [ element ],
+                       [ pointer; allocated ] ))
+              in
+              Some
+                (K.DFunction
+                   ( None,
+                     flags_of_meta decl.item_meta,
+                     0,
+                     0,
+                     K.TUnit,
+                     lid_of_name env decl.item_meta.name,
+                     [ Krml.Helpers.fresh_binder "boxed" input ],
+                     body ))
+          | _ -> None)
+  | _ -> None
+
+(** Destroy an opaque Global Box<dyn Trait> through Charon's actual vtable shim ABI, then free its
+    nonzero allocation. The copied fat pointer keeps metadata available across user Drop; zero-size
+    objects still run their destructor, but their dangling storage must never be freed. Only closed
+    monomorphic vtables with explicit size/drop fields are supported; other forms remain opaque. *)
+let boxed_dyn_destructor env (decl : C.fun_decl) =
+  match decl.body, global_box_destructor_element env decl with
+  | C.OpaqueBody, Some (C.TDynTrait pred) ->
+      let principal = List.hd pred.binder.binder_params.trait_clauses in
+      let trait_decl = env.get_nth_trait_decl principal.trait.binder_value.id in
+      Option.bind trait_decl.vtable (fun reference ->
+          let vtable_decl = env.get_nth_type reference.id in
+          if vtable_decl.generics.types <> [] || vtable_decl.generics.const_generics <> [] then
+            None
+          else
+            match
+              vtable_decl.src, vtable_decl.kind
+            with
+            | C.VTableType (_, roles, _), C.Struct fields ->
                 let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
                 let output, inputs = Krml.Helpers.flatten_arrow signature in
-                let element = typ_of_ty env rust_element in
-                match inputs with
-                | [ (K.TBuf ((K.TApp (dst, [ item; K.TInt SizeT ]) as storage), false) as input) ]
-                  when is_dst_ref dst && item = element && output = K.TUnit && scheme.n = 0
-                       && scheme.n_cgs = 0 ->
-                    let receiver = K.with_type input (K.EBound 0) in
-                    let value = Krml.Helpers.mk_deref storage receiver.node in
-                    let pointer = K.with_type (K.TBuf (element, false)) (K.EField (value, "ptr")) in
-                    let length = K.with_type (K.TInt SizeT) (K.EField (value, "meta")) in
-                    let allocated =
-                      if has_storage then
-                        K.with_type K.TBool
-                          (K.EApp
-                             ( Krml.Helpers.mk_op Neq (K.TInt SizeT),
-                               [ length; Krml.Helpers.zero_usize ] ))
+                let storage = ptr_typ_of_ty env ~const:false (C.TDynTrait pred) in
+                let vtable_type = vtable_typ_of_dyn_pred env pred in
+                if
+                  inputs <> [ K.TBuf (storage, false) ]
+                  || output <> K.TUnit || scheme.n <> 0 || scheme.n_cgs <> 0
+                then
+                  failwith "Unsupported boxed dyn destruction signature";
+                let field role =
+                  List.combine fields roles
+                  |> List.mapi (fun index (field, kind) -> index, field, kind)
+                  |> List.find_map (fun (index, field, kind) ->
+                      if kind = role then
+                        Some (index, field)
                       else
-                        K.with_type K.TBool (K.EBool false)
-                    in
-                    let body =
-                      K.with_type K.TUnit
-                        (K.EApp
-                           ( Builtin.expr_of_builtin_t Builtin.free_storage [ element ],
-                             [ pointer; allocated ] ))
-                    in
-                    Some
-                      (K.DFunction
-                         ( None,
-                           flags_of_meta decl.item_meta,
-                           0,
-                           0,
-                           K.TUnit,
-                           lid_of_name env decl.item_meta.name,
-                           [ Krml.Helpers.fresh_binder "boxed" input ],
-                           body ))
-                | _ -> None)
-        | _ -> None
-        end
-    | _ -> None
+                        None)
+                  |> Option.get
+                in
+                let input = List.hd inputs in
+                let receiver = K.with_type input (K.EBound 0) in
+                let binder, value = Krml.Helpers.mk_binding ~mut:true "owned" storage in
+                let initial = Krml.Helpers.mk_deref storage receiver.node in
+                let metadata =
+                  K.with_type (K.TBuf (vtable_type, false)) (K.EField (value, "meta"))
+                in
+                let table = Krml.Helpers.mk_deref vtable_type metadata.node in
+                let get role =
+                  let index, field = field role in
+                  K.with_type (typ_of_ty env field.field_ty)
+                    (K.EField (table, struct_field_name index field))
+                in
+                let size = get C.VTableSize in
+                if size.typ <> K.TInt SizeT then
+                  failwith "Boxed dyn vtable size must be usize";
+                let allocated_binder, allocated =
+                  Krml.Helpers.mk_binding ~mut:true "allocated" K.TBool
+                in
+                let has_storage =
+                  K.with_type K.TBool
+                    (K.EApp
+                       (Krml.Helpers.mk_op Neq (K.TInt SizeT), [ size; Krml.Helpers.zero_usize ]))
+                in
+                let drop = get C.VTableDrop in
+                let drop_signature = Krml.Helpers.fold_arrow [ storage ] K.TUnit in
+                let drop = K.with_type drop_signature (K.ECast (drop, drop_signature)) in
+                let destroy = K.with_type K.TUnit (K.EApp (drop, [ value ])) in
+                let pointer =
+                  K.with_type (K.TBuf (Builtin.c_void_t, false)) (K.EField (value, "ptr"))
+                in
+                let release =
+                  K.with_type K.TUnit
+                    (K.EApp
+                       ( Builtin.expr_of_builtin_t Builtin.free_storage [ Builtin.c_void_t ],
+                         [ pointer; allocated ] ))
+                in
+                let assign target value = K.with_type K.TUnit (K.EAssign (target, value)) in
+                let body =
+                  Krml.Helpers.nest
+                    [
+                      binder, K.with_type storage K.EAny;
+                      allocated_binder, K.with_type K.TBool K.EAny;
+                    ]
+                    K.TUnit
+                    (K.with_type K.TUnit
+                       (K.ESequence
+                          [ assign value initial; assign allocated has_storage; destroy; release ]))
+                in
+                Some
+                  (K.DFunction
+                     ( None,
+                       flags_of_meta decl.item_meta,
+                       0,
+                       0,
+                       K.TUnit,
+                       lid_of_name env decl.item_meta.name,
+                       [ Krml.Helpers.fresh_binder "boxed" input ],
+                       body ))
+            | _ -> None)
+  | _ -> None
 
 (** Emit supported Global vector methods using the existing runtime representation. Allocation and
     moves require known monomorphic layouts; observers support polymorphic elements too. Missing
@@ -6927,6 +7031,8 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
       cstring_destructor env (env.get_nth_function id)
   | IdFun id when Option.is_some (boxed_slice_destructor env (env.get_nth_function id)) ->
       boxed_slice_destructor env (env.get_nth_function id)
+  | IdFun id when Option.is_some (boxed_dyn_destructor env (env.get_nth_function id)) ->
+      boxed_dyn_destructor env (env.get_nth_function id)
   | IdFun id when Option.is_some (vector_destructor_operation env (env.get_nth_function id)) ->
       let declaration = env.get_nth_function id in
       Some
