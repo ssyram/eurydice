@@ -3674,6 +3674,24 @@ let unsigned_saturating_add (left : K.expr) (right : K.expr) =
               (K.EIfThenElse (mk_op_app Krml.Constant.Lt result [ lhs ], maximum, result))))
   | _ -> None
 
+(** Saturate subtraction for unsigned scalar widths. Evaluate each operand once and subtract only
+    when the left operand is at least the right operand; otherwise return zero. Unsupported signed
+    and non-scalar representations retain the ordinary intrinsic path. *)
+let unsigned_saturating_sub (left : K.expr) (right : K.expr) =
+  match left.typ with
+  | K.TInt ((UInt8 | UInt16 | UInt32 | UInt64 | SizeT) as width) when left.typ = right.typ ->
+      let left_binder, lhs = Krml.Helpers.mk_binding "saturating_lhs" left.typ in
+      let right_binder, rhs = Krml.Helpers.mk_binding "saturating_rhs" right.typ in
+      let zero = K.with_type left.typ (K.EConstant (width, "0")) in
+      let difference = mk_op_app Krml.Constant.Sub lhs [ rhs ] in
+      Some
+        (Krml.Helpers.nest
+           [ left_binder, left; right_binder, right ]
+           left.typ
+           (K.with_type left.typ
+              (K.EIfThenElse (mk_op_app Krml.Constant.Lt lhs [ rhs ], zero, difference))))
+  | _ -> None
+
 (** Compute wrapped results and overflow flags. Small integers use safe 64-bit intermediates; wide
     and pointer-sized integers use runtime helpers with unsigned representation arithmetic. Return
     None for unsupported types or operators, never overflowing signed C arithmetic. *)
@@ -4471,6 +4489,9 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
         | Some "bswap", [ operand ] -> integer_byte_swap (expression_of_operand env operand)
         | Some "saturating_add", [ left; right ] ->
             unsigned_saturating_add (expression_of_operand env left)
+              (expression_of_operand env right)
+        | Some "saturating_sub", [ left; right ] ->
+            unsigned_saturating_sub (expression_of_operand env left)
               (expression_of_operand env right)
         | Some ("likely" | "unlikely"), [ operand ] when dest.ty = C.TScalar C.TBool ->
             Some (expression_of_operand env operand)
