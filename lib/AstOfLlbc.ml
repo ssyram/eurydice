@@ -5947,8 +5947,45 @@ let statically_known_definition env (decl : C.fun_decl) =
           Krml.Helpers.efalse )
   | _ -> failwith "Unsupported is_val_statically_known signature"
 
+(** Express usize::repeat_u16 as a pure constant-expression multiplication. The repeated word is x *
+    (usize::MAX / u16::MAX), so all u16 inputs are exact, without overflow or host byte-order
+    assumptions. Reject unsupported or conflicting target widths rather than use the host width. *)
+let repeat_u16_definition env (decl : C.fun_decl) =
+  let scheme, signature = typ_of_signature env (C.bound_fun_sig_of_decl decl) in
+  let output, inputs = Krml.Helpers.flatten_arrow signature in
+  let sizes =
+    List.sort_uniq compare
+      (List.map
+         (fun (_, (target : C.target_info)) -> target.target_pointer_size)
+         env.crate.target_information)
+  in
+  match inputs, output, sizes with
+  | [ K.TInt UInt16 ], K.TInt SizeT, [ ((2 | 4 | 8) as bytes) ]
+    when scheme.n = 0 && scheme.n_cgs = 0 ->
+      let bits = 8 * bytes in
+      let factor = Z.(div (pred (shift_left one bits)) (of_int 65535)) in
+      let argument = K.with_type (K.TInt UInt16) (K.EBound 0) in
+      let value = K.with_type output (K.ECast (argument, output)) in
+      let factor = K.with_type output (K.EConstant (SizeT, Z.to_string factor)) in
+      let body = K.with_type output (K.EApp (Krml.Helpers.mk_op Mult output, [ value; factor ])) in
+      K.DFunction
+        ( None,
+          flags_of_meta decl.item_meta,
+          0,
+          0,
+          output,
+          lid_of_name env decl.item_meta.name,
+          [ Krml.Helpers.fresh_binder "value" (K.TInt UInt16) ],
+          body )
+  | _ -> failwith "Unsupported usize::repeat_u16 signature or target width"
+
 let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
+  | IdFun id
+    when Charon.NameMatcher.match_name env.name_ctx RustNames.config
+           (Charon.NameMatcher.parse_pattern "core::num::_::repeat_u16")
+           (pure_c_name (env.get_nth_function id).item_meta.name) ->
+      Some (repeat_u16_definition env (env.get_nth_function id))
   | IdFun id
     when begin match (env.get_nth_function id).body with
          | C.IntrinsicBody ("is_val_statically_known", _) -> true
