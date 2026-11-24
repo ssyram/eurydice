@@ -45,11 +45,17 @@ the [Zulip](https://aeneas-verif.zulipchat.com/).
 
 # Install
 
+The `openssl` branch uses the published
+[KelvinMYYZJ/karamel](https://github.com/KelvinMYYZJ/karamel/tree/openssl-foreign-link-names)
+fork. Its exact revision and source hash are pinned in `flake.lock`, together
+with the other dependencies. Both Nix and `make setup-karamel` use this pin;
+no private dependency clone or `karamel.local-revision` file is needed.
+
 We recommend using Nix to easily ensure you are running the right versions of the tools and
 libraries. With nix, you can run:
 ```bash
-$ nix run 'github:aeneasverif/eurydice#charon' -- [CHARON_OPTIONS]
-$ nix run 'github:aeneasverif/eurydice' -- [EURYDICE_OPTIONS] <llbc_file>
+$ nix run 'github:ssyram/eurydice/openssl#charon' -- [CHARON_OPTIONS]
+$ nix run 'github:ssyram/eurydice/openssl' -- [EURYDICE_OPTIONS] <llbc_file>
 ```
 
 Alternatively, you can do a local setup as follows.
@@ -57,11 +63,11 @@ Alternatively, you can do a local setup as follows.
 ```bash
 # Step 1: install OCaml environment. Follow instructions, reload your shell, and make sure 
 # `eval $(opam env)` has been suitably added to your shell profile.
-sudo apt install opam cargo # or brew on OSX
+sudo apt install opam cargo git make jq # or brew on OSX
 opam init
 
 # Step 2: clone eurydice
-git clone https://github.com/AeneasVerif/eurydice
+git clone --branch openssl https://github.com/ssyram/eurydice.git
 cd eurydice
 
 # Step 3: install dependent projects

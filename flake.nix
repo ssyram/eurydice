@@ -2,7 +2,7 @@
   inputs = {
     nixpkgs.url = "nixpkgs/nixos-unstable";
     flake-utils.follows = "karamel/flake-utils";
-    karamel.url = "github:FStarLang/karamel";
+    karamel.url = "github:KelvinMYYZJ/karamel/openssl-foreign-link-names";
     karamel.inputs.nixpkgs.follows = "nixpkgs";
 
     charon.url = "github:AeneasVerif/charon";

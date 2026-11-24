@@ -61,24 +61,6 @@ rebuild() {
     esac
 }
 
-# Unpublished KaRaMeL fixes are recorded locally, not fetched from a remote that
-# cannot provide them. Accept descendants for ongoing development. Even --force
-# must not reset the local dependency to the older published flake revision.
-if [[ "$PROJECT" == "karamel" && -f karamel.local-revision ]]; then
-    REQUIRED_LOCAL_COMMIT="$(< karamel.local-revision)"
-    if [[ ! "$REQUIRED_LOCAL_COMMIT" =~ ^[0-9a-f]{40}$ ]] ||
-       ! git -C karamel merge-base --is-ancestor "$REQUIRED_LOCAL_COMMIT" HEAD 2>/dev/null; then
-        echo "Error: local KaRaMeL commit $REQUIRED_LOCAL_COMMIT (or a descendant) is required."
-        echo 'Provide the local repository at ./karamel; remote pinning is pending publication.'
-        exit 1
-    fi
-    if [[ "$FORCE" == "1" ]]; then
-        (cd karamel && rebuild "$PROJECT")
-        exit $?
-    fi
-    exit 0
-fi
-
 PINNED_COMMIT="$(jq -r ".nodes.$PROJECT.locked.rev" flake.lock)"
 REPO_URL="$(jq -r '.nodes.'$PROJECT'.original | "https://github.com/\(.owner)/\(.repo)"' flake.lock)"
 if [ -e "./$PROJECT" ]; then

@@ -469,15 +469,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1792521053,
-        "narHash": "sha256-SINvlVvn3b0EsHQ92DEqzAiWL307C9RlglvtgysRt2Q=",
-        "owner": "FStarLang",
+        "lastModified": 1795431283,
+        "narHash": "sha256-hkiwiD4LNkIFg/TMVp45S3SkgMVj1esKrDBDKsxWE+4=",
+        "owner": "KelvinMYYZJ",
         "repo": "karamel",
-        "rev": "68a01307f48d31653eb59ea01699fc0f6d24a228",
+        "rev": "45fd1f289a5e709d70723b193df27c6e95f51910",
         "type": "github"
       },
       "original": {
-        "owner": "FStarLang",
+        "owner": "KelvinMYYZJ",
+        "ref": "openssl-foreign-link-names",
         "repo": "karamel",
         "type": "github"
       }
