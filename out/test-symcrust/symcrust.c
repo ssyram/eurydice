@@ -75,10 +75,11 @@ symcrust_SymCrustMlKemPolyElementCompressAndEncode(
       nBitsInCoefficient -= nBitsToEncode;
       accumulator |= bitsToEncode << (uint32_t)nBitsInAccumulator;
       nBitsInAccumulator += nBitsToEncode;
+      Eurydice_array_u8x4 uu____0;
       if (nBitsInAccumulator == 32U)
       {
         Eurydice_mut_borrow_slice_u8
-        uu____0 =
+        uu____1 =
           slice_subslice_mono_mut_90(dst,
             (
               KRML_CLITERAL(core_ops_range_Range__usize_){
@@ -86,11 +87,10 @@ symcrust_SymCrustMlKemPolyElementCompressAndEncode(
                 .end = cbDstWritten + (size_t)4U
               }
             ));
-        /* original Rust expression is not an lvalue in C */
-        Eurydice_array_u8x4 lvalue = core_num__u32__to_le_bytes(accumulator);
-        memcpy(uu____0.ptr + (size_t)0U,
-          array_to_slice_shared_98(&lvalue).ptr + (size_t)0U,
-          uu____0.meta * sizeof (uint8_t));
+        uu____0 = core_num__u32__to_le_bytes(accumulator);
+        memcpy(uu____1.ptr + (size_t)0U,
+          array_to_slice_shared_98(&uu____0).ptr + (size_t)0U,
+          uu____1.meta * sizeof (uint8_t));
         cbDstWritten += (size_t)4U;
         accumulator = 0U;
         nBitsInAccumulator = 0U;

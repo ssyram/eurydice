@@ -14,6 +14,29 @@ let count_atoms =
     method! visit_EOpen _ _ a = AtomSet.singleton a
   end
 
+(* Collect local variables whose address is taken in an expression.  Such a
+   variable must not be declared inside a control-flow branch if the resulting
+   pointer can escape through another variable and be used by the continuation. *)
+let address_taken_atoms =
+  object (self)
+    inherit [_] reduce as super
+    method private zero = AtomSet.empty
+    method private plus = AtomSet.union
+
+    method private root e =
+      match e.node with
+      | EOpen (_, atom) -> AtomSet.singleton atom
+      | EField (e, _) -> self#root e
+      | EBufRead (e, _) when H.is_array e.typ -> self#root e
+      | _ -> AtomSet.empty
+
+    method! visit_EAddrOf env e = AtomSet.union (self#root e) (super#visit_EAddrOf env e)
+    method! visit_EIfThenElse _ _ _ _ = AtomSet.empty
+    method! visit_EWhile _ _ _ = AtomSet.empty
+    method! visit_ESwitch _ _ _ = AtomSet.empty
+    method! visit_EMatch _ _ _ _ = AtomSet.empty
+  end
+
 type remove_env = (string * typ * node_meta list * meta list) AtomMap.t
 
 let pmeta buf ({ meta; _ } : 'a with_type) =
@@ -110,6 +133,7 @@ let remove_assignments =
       in
 
       let count e = count_atoms#visit_expr_w () e in
+      let address_taken e = address_taken_atoms#visit_expr_w () e in
 
       let ( ++ ) = AtomSet.union in
 
@@ -213,6 +237,9 @@ let remove_assignments =
             AtomSet.inter (count e') (count e'')
             ++
             (* variables that appear in both branches *)
+            address_taken e' ++ address_taken e''
+            ++
+            (* variables whose address may escape from either branch *)
             AtomSet.inter (count e' ++ count e'') (count e2))
             (* variables in either branch *and* used later *)
             (fun not_yet_closed ->
@@ -248,6 +275,9 @@ let remove_assignments =
             (* i.e., variables that appear in all branches -- note that
                   switches don't bind variables in their branches so it's simpler
                   than the match below*)
+            Krml.KList.reduce ( ++ ) (List.map (fun (_, e) -> address_taken e) branches)
+            ++
+            (* i.e., variables whose address may escape from a branch *)
             AtomSet.inter
               (Krml.KList.reduce ( ++ ) (List.map (fun (_, e) -> count e) branches))
               (count e2))
@@ -271,6 +301,9 @@ let remove_assignments =
             ++
             (* i.e., variables that appear in all branches -- note that we
                   don't open _bs meaning that we don't collect bound variables in this branch *)
+            Krml.KList.reduce ( ++ ) (List.map (fun (_, _, e) -> address_taken e) branches)
+            ++
+            (* i.e., variables whose address may escape from a branch *)
             AtomSet.inter
               (Krml.KList.reduce ( ++ ) (List.map (fun (_, _, e) -> count e) branches))
               (count e2))

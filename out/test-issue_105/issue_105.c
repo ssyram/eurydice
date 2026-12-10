@@ -64,21 +64,23 @@ core_result_eq______u8__92(
     return false;
   }
   const_core_result_Result______u8___x2 uu____0 = { .fst = self, .snd = other };
+  const uint8_t *__self_0;
+  const uint8_t *__arg1_0;
   if (!(uu____0.fst->tag == core_result_Result_Ok))
   {
     EURYDICE_ASSERT(uu____0.snd->tag == core_result_Result_Err, "panic!");
-    const uint8_t *__self_0 = &uu____0.fst->f0;
-    const uint8_t *__arg1_0 = &uu____0.snd->f0;
+    __self_0 = &uu____0.fst->f0;
+    __arg1_0 = &uu____0.snd->f0;
     return core_cmp_impls_eq__________u8__u8__85(&__self_0, &__arg1_0);
   }
   EURYDICE_ASSERT(uu____0.snd->tag == core_result_Result_Ok, "panic!");
   /* original Rust expression is not an lvalue in C */
   void *lvalue0 = (void *)0U;
-  void *const *__self_0 = &lvalue0;
+  void *const *__self_00 = &lvalue0;
   /* original Rust expression is not an lvalue in C */
   void *lvalue = (void *)0U;
-  void *const *__arg1_0 = &lvalue;
-  return core_cmp_impls_eq__________________ef(&__self_0, &__arg1_0);
+  void *const *__arg1_00 = &lvalue;
+  return core_cmp_impls_eq__________________ef(&__self_00, &__arg1_00);
 }
 
 /**
