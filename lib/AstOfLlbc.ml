@@ -1980,7 +1980,7 @@ and dst_reference_of_place (env : env) (p : C.place) : K.expr option =
 
 and expression_of_projection_operand (env : env) (operand : C.operand) : K.expr =
   match operand with
-  | Copy p | Move p -> expression_of_place env p
+  | Copy (p, _) | Read p | Move p -> expression_of_place env p
   | Constant { kind = CVar var; _ } -> expression_of_cg_var_id env (C.expect_free_var var)
   | Constant ({ kind = CSizeOf _ | CAlignOf _; _ } as constant) ->
       expression_of_typed_constant env constant
@@ -2461,7 +2461,7 @@ let find_closure_trait_method_by_name env impl_id (impl : C.trait_impl) method_n
         in
         has_impl && final_ident = Some method_name
       in
-      C.FunDeclId.Map.to_list env.crate.fun_decls
+      C.FunDeclId.Map.bindings env.crate.fun_decls
       |> List.find_map (fun (id, decl) ->
           if is_method decl then
             Some id
@@ -3002,16 +3002,12 @@ let thread_local_flags (global : C.global_decl) =
   | _ -> []
 
 let ty_of_operand = function
-  | C.Copy p | Move p -> p.ty
+  | C.Copy (p, _) | Read p | Move p -> p.ty
   | Constant c -> c.ty
 
 let expression_of_operand (env : env) (op : C.operand) : K.expr =
   match op with
-  | Copy ({ kind = PlaceGlobal { id; _ }; _ } as p) when global_is_const env id ->
-      (* No need to copy a const since by definition it cannot be modified *)
-      expression_of_place env p
-  | Copy p -> expression_of_place env p
-  | Move p -> expression_of_place env p
+  | Copy (p, _) | Read p | Move p -> expression_of_place env p
   | Constant { kind = CVar var; _ } -> expression_of_cg_var_id env (C.expect_free_var var)
   | Constant { kind = CFnDef fn_ptr; _ } ->
       let e, _, _ = expression_of_fn_ptr env fn_ptr in
@@ -3686,7 +3682,7 @@ let intrinsic_name env (pointer : C.fn_ptr) =
   | Fun id ->
       let declaration = env.get_nth_function id in
       begin match declaration.body with
-      | IntrinsicBody (name, _) -> Some name
+      | IntrinsicBody (name, _, _, _) -> Some name
       | OpaqueBody when not declaration.item_meta.is_local ->
           (* Rust exposes branch hints as opaque wrappers rather than intrinsic bodies. *)
           begin match pure_lid_of_name env (pure_c_name declaration.item_meta.name) with
@@ -4095,9 +4091,6 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
   | C.NullaryOp C.UbChecks -> check_query env.crate.runtime_checks.ub_checks
   | C.NullaryOp C.OverflowChecks -> check_query env.crate.runtime_checks.overflow_checks
   | C.NullaryOp C.ContractChecks -> check_query env.crate.runtime_checks.contract_checks
-  | C.Len (place, _, _) ->
-      let _, _, length = buffer_of_place env place in
-      length
   | Use (op, _) -> expression_of_operand env op
   (* Generally, MIR / current LLBC is guaranteed to apply [Deref] only to places that are
      references or raw pointers, in these cases [&*p] == [p].
@@ -4140,7 +4133,7 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
           failwith
             ("Unsupported address cast: " ^ Charon.Print.cast_kind_to_string env.format_env cast)
       end
-  | UnaryOp (Cast CastPtrExposeProvenance, operand) ->
+  | UnaryOp (Cast (CastPtrExposeProvenance integer), operand) ->
       let value = expression_of_operand env operand in
       let pointer =
         match value.typ with
@@ -4148,7 +4141,7 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
             K.with_type (K.TBuf (base, lid = Builtin.dst_ref_shared)) (K.EField (value, "ptr"))
         | _ -> value
       in
-      let destination = typ_of_ty env expected_ty in
+      let destination = K.TInt (width_of_integer_type integer) in
       begin match pointer.typ, destination with
       | (K.TBuf _ | K.TArrow _), K.TInt SizeT ->
           K.with_type destination (K.ECast (pointer, destination))
@@ -4315,21 +4308,6 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
     | _ -> K.with_type TUnit K.EUnit
     end *)
   | UnaryOp (op, o1) -> mk_op_app (op_of_unop op) (expression_of_operand env o1) []
-  | BinaryOp (((AddChecked | SubChecked | MulChecked) as op), o1, o2) ->
-      let op =
-        match op with
-        | AddChecked -> Krml.Constant.Add
-        | SubChecked -> Krml.Constant.Sub
-        | MulChecked -> Krml.Constant.Mult
-        | _ -> assert false
-      in
-      begin match
-        checked_integer_arithmetic op (expression_of_operand env o1) (expression_of_operand env o2)
-          (typ_of_ty env expected_ty)
-      with
-      | Some result -> result
-      | None -> failwith "Unsupported checked integer arithmetic operand types"
-      end
   | BinaryOp (Cmp, o1, o2) ->
       (* A three-way comparison must not subtract the operands: that can overflow. Bind each
          operand once, then construct Ordering using its real declared variant names. *)
@@ -4444,7 +4422,8 @@ let expression_of_rvalue (env : env) (p : C.rvalue) expected_ty : K.expr =
       end
   | BinaryOp (op, o1, o2) ->
       mk_op_app (op_of_binop op) (expression_of_operand env o1) [ expression_of_operand env o2 ]
-  | Repeat (operand, ty, len, _) ->
+  | Repeat (operand, len, _, _) ->
+      let ty = ty_of_operand operand in
       let operand = expression_of_operand env operand in
       let elem_t = typ_of_ty env ty in
       let array_t = maybe_cg_array env ty len in
@@ -4589,7 +4568,7 @@ let lesser t1 t2 =
 
 (* A `fn` pointer, which does not have trait bounds, and cannot be partially applied. This is a
    much simplified version of expression_of_fn_ptr. *)
-let expression_of_fn_op_dynamic (env : env) ({ func; args; dest; _ } : C.call) =
+let expression_of_fn_op_dynamic (env : env) ({ func; args; _ } : C.call) dest =
   let fHd =
     match func with
     | C.FnOpDynamic (op, _) -> expression_of_operand env op
@@ -4632,7 +4611,7 @@ let constant_of_switch_case (case : C.constant_expr) =
     Existing abort expressions and ordinary returning statements are unchanged. *)
 let preserve_diverging_call (statement : C.statement_kind) (translated : K.expr) =
   match statement with
-  | C.Call ({ dest = { ty = C.TNever; _ }; _ }, _) when translated.typ <> K.TAny ->
+  | C.Call (_, { ty = C.TNever; _ }, _) when translated.typ <> K.TAny ->
       with_any
         (K.ESequence
            [ translated; with_any (K.EAbort (None, Some "never-returning call returned")) ])
@@ -4702,7 +4681,7 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
   | PlaceMention p ->
       let p = expression_of_place env p in
       K.(with_type TUnit (EIgnore p))
-  | Drop (p, _, _, _) ->
+  | Drop (p, _, _, _) | DropEmptyBox (p, _) ->
       let _ = expression_of_place env p in
       begin match p.ty with
       (* doesn't do the right thing yet, need to understand why there are
@@ -4718,14 +4697,14 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
       | _ -> Krml.Helpers.eunit
       end
   | Assert (a, _on_failure, _) -> expression_of_assertion env a
-  | Call ({ func = FnOpRegular fn_ptr; _ }, _)
+  | Call ({ func = FnOpRegular fn_ptr; _ }, _, _)
     when match fn_ptr.kind with
          | Fun id -> is_assert_failed env (env.get_nth_function id).item_meta.name
          | _ -> false ->
       (* Monomorphized names can escape Charon's panic reconstruction. Arguments have already
          been evaluated by preceding LLBC statements; retain the same abort as a Panic node. *)
       with_any (K.EAbort (None, Some "assertion failed"))
-  | Call ({ func = FnOpRegular fn_ptr; args; dest; _ }, _)
+  | Call ({ func = FnOpRegular fn_ptr; args; _ }, dest, _)
     when match_fn_ptr env RustNames.from_u16 fn_ptr
          || match_fn_ptr env RustNames.from_u32 fn_ptr
          || match_fn_ptr env RustNames.from_u64 fn_ptr
@@ -4762,7 +4741,7 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
       let dest = expression_of_place env dest in
       let e = expression_of_operand env (Krml.KList.one args) in
       Krml.Helpers.with_unit K.(EAssign (dest, with_type (TInt w) (ECast (e, TInt w))))
-  | Call ({ func = FnOpRegular fn_ptr; args; dest; _ }, _) ->
+  | Call ({ func = FnOpRegular fn_ptr; args; _ }, dest, _) ->
       let intrinsic =
         match intrinsic_name env fn_ptr, args with
         | Some "ctpop", [ operand ] -> population_count env operand dest.ty
@@ -4889,7 +4868,8 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
           in
           Krml.Helpers.with_unit K.(EAssign (dest, rhs))
       end
-  | Call (({ func = FnOpDynamic _; _ } as call), _) -> expression_of_fn_op_dynamic env call
+  | Call (({ func = FnOpDynamic _; _ } as call), dest, _) ->
+      expression_of_fn_op_dynamic env call dest
   | Panic _ | UndefinedBehavior | UnwindTerminate -> with_any (K.EAbort (None, Some "panic!"))
   | Return ->
       let e = expression_of_var_id env ret_var in
@@ -4906,10 +4886,8 @@ and expression_of_statement_kind (env : env) (ret_var : C.local_id) (s : C.state
           K.(with_type t (EIfThenElse (expression_of_operand env op, e1, e2)))
       | None ->
           let is_128bits =
-            match op with
-            | Copy { ty = TScalar (TInteger (Signed I128 | Unsigned U128)); _ }
-            | Move { ty = TScalar (TInteger (Signed I128 | Unsigned U128)); _ }
-            | Constant { ty = TScalar (TInteger (Signed I128 | Unsigned U128)); _ } -> true
+            match ty_of_operand op with
+            | TScalar (TInteger (Signed I128 | Unsigned U128)) -> true
             | _ -> false
           in
           let grouped_branches =
@@ -5094,7 +5072,7 @@ let partial_eq_forwarder env (decl : C.fun_decl) =
       Option.bind forwarding (fun (types, target_method, deref, negate) ->
           let erase = List.map Charon.Substitute.erase_regions in
           let candidates =
-            C.FunDeclId.Map.to_list env.crate.fun_decls
+            C.FunDeclId.Map.bindings env.crate.fun_decls
             |> List.filter (fun (_, (candidate : C.fun_decl)) ->
                 monomorphic candidate
                 &&
@@ -5379,7 +5357,7 @@ let vector_destructor_definition env (decl : C.fun_decl) full =
   in
   let find_target predicate =
     let candidates =
-      C.FunDeclId.Map.to_list env.crate.fun_decls
+      C.FunDeclId.Map.bindings env.crate.fun_decls
       |> List.filter_map (fun (_, target) ->
           if predicate target then
             Some target
@@ -5695,7 +5673,7 @@ let boxed_sized_destructor env (decl : C.fun_decl) =
     | None -> false
   in
   let copy_proven ty =
-    C.TraitImplId.Map.to_list env.crate.trait_impls
+    C.TraitImplId.Map.bindings env.crate.trait_impls
     |> List.exists (fun (_, (implementation : C.trait_impl)) ->
         (not implementation.C.is_negative)
         && implementation.generics.types = []
@@ -5741,7 +5719,7 @@ let boxed_sized_destructor env (decl : C.fun_decl) =
               arguments.types field.field_ty
           in
           let targets =
-            C.FunDeclId.Map.to_list env.crate.fun_decls
+            C.FunDeclId.Map.bindings env.crate.fun_decls
             |> List.filter_map (fun (_, (target : C.fun_decl)) ->
                 match target.C.src, target.body, target.signature.inputs with
                 | ( C.TraitImplFun (_, trait_ref, _, _),
@@ -7152,7 +7130,7 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
   match id with
   | IdFun id
     when match (env.get_nth_function id).body with
-         | C.IntrinsicBody ("type_id_eq", _) -> true
+         | C.IntrinsicBody ("type_id_eq", _, _, _) -> true
          | _ -> false -> Some (type_id_equality_definition env (env.get_nth_function id))
   | IdFun id
     when let decl = env.get_nth_function id in
@@ -7183,26 +7161,26 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
       Some (repeat_u16_definition env (env.get_nth_function id))
   | IdFun id
     when begin match (env.get_nth_function id).body with
-         | C.IntrinsicBody ("is_val_statically_known", _) -> true
+         | C.IntrinsicBody ("is_val_statically_known", _, _, _) -> true
          | _ -> false
          end -> Some (statically_known_definition env (env.get_nth_function id))
   | IdType id when RustNames.is_m128i env id -> None
   | IdFun id
     when begin match (env.get_nth_function id).body with
-         | C.IntrinsicBody (("atomic_xchg" | "atomic_cxchg" | "atomic_cxchgweak"), _) -> true
+         | C.IntrinsicBody (("atomic_xchg" | "atomic_cxchg" | "atomic_cxchgweak"), _, _, _) -> true
          | _ -> false
          end ->
       let decl = env.get_nth_function id in
       let intrinsic =
         match decl.body with
-        | C.IntrinsicBody (name, _) -> name
+        | C.IntrinsicBody (name, _, _, _) -> name
         | _ -> assert false
       in
       Some (atomic_rmw_definition env decl intrinsic)
   | IdFun id when is_assert_failed env (env.get_nth_function id).item_meta.name -> None
   | IdFun id
     when match (env.get_nth_function id).body with
-         | C.IntrinsicBody ("atomic_store", _) -> true
+         | C.IntrinsicBody ("atomic_store", _, _, _) -> true
          | _ -> false -> Some (atomic_store_definition env (env.get_nth_function id))
   | IdFun id when is_panic_entry env (env.get_nth_function id) ->
       Some (panic_entry_definition env (env.get_nth_function id))
@@ -7223,7 +7201,7 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
       Some (box_uninit_definition env (env.get_nth_function id))
   | IdFun id
     when match (env.get_nth_function id).body with
-         | C.IntrinsicBody ("atomic_load", _) -> true
+         | C.IntrinsicBody ("atomic_load", _, _, _) -> true
          | _ -> false -> Some (atomic_load_definition env (env.get_nth_function id))
   | IdType id
     when match (env.get_nth_type id).src with
@@ -7411,7 +7389,9 @@ let decl_of_id (env : env) (id : C.item_id) : K.decl option =
                       C.index = Charon.Expressions.LocalId.of_int max_int;
                       name = None;
                       local_ty = t_unit;
+                      is_mutable = false;
                       span = decl.item_meta.span;
+                      borrowck_constraints = [];
                       drop_flag_for = None;
                     }
                   in
@@ -7699,28 +7679,33 @@ let disambiguate_closure_names (crate : C.crate) =
     crate.type_decls;
   let renamed = Hashtbl.create 17 in
   let type_decls =
-    C.TypeDeclId.Map.mapi
-      (fun id (decl : C.type_decl) ->
-        match decl.src with
-        | C.ClosureType _ when Hashtbl.find counts decl.item_meta.name > 1 ->
-            let d = C.Disambiguator.of_int (!max_disambiguator + C.TypeDeclId.to_int id + 1) in
-            let rec rename = function
-              | C.PeBuiltin (C.PeClosure, _) :: rest -> C.PeBuiltin (C.PeClosure, d) :: rest
-              | elem :: rest -> elem :: rename rest
-              | [] -> failwith "Closure declaration has no closure path element"
-            in
-            let name = List.rev (rename (List.rev decl.item_meta.name)) in
-            Hashtbl.add renamed (C.IdType id) name;
-            { decl with item_meta = { decl.item_meta with name } }
-        | _ -> decl)
-      crate.type_decls
+    C.TypeDeclId.Map.to_seq crate.type_decls
+    |> Seq.map (fun (id, (decl : C.type_decl)) ->
+        ( id,
+          match decl.src with
+          | C.ClosureType _ when Hashtbl.find counts decl.item_meta.name > 1 ->
+              let d = C.Disambiguator.of_int (!max_disambiguator + C.TypeDeclId.to_int id + 1) in
+              let rec rename = function
+                | C.PeBuiltin (C.PeClosure, _) :: rest -> C.PeBuiltin (C.PeClosure, d) :: rest
+                | elem :: rest -> elem :: rename rest
+                | [] -> failwith "Closure declaration has no closure path element"
+              in
+              let name = List.rev (rename (List.rev decl.item_meta.name)) in
+              Hashtbl.add renamed (C.IdType id) name;
+              { decl with item_meta = { decl.item_meta with name } }
+          | _ -> decl ))
+    |> C.TypeDeclId.Map.of_seq
   in
   let update (id, name) = id, Option.value ~default:name (Hashtbl.find_opt renamed id) in
+  let update_names names =
+    Charon.Meta.AnyDeclIdHashMap.to_seq names
+    |> Seq.map update |> Charon.Meta.AnyDeclIdHashMap.of_seq
+  in
   {
     crate with
     type_decls;
-    item_names = List.map update crate.item_names;
-    short_names = List.map update crate.short_names;
+    item_names = update_names crate.item_names;
+    short_names = update_names crate.short_names;
   }
 
 (** Give synthetic constructors a distinct value name when they share a Rust path with a type.
@@ -7741,44 +7726,49 @@ let disambiguate_constructor_names (crate : C.crate) =
     crate.global_decls;
   let renamed = Hashtbl.create 17 in
   let fun_decls =
-    C.FunDeclId.Map.mapi
-      (fun id (decl : C.fun_decl) ->
-        match decl.src with
-        | AdtConstructorFun when Hashtbl.mem types decl.item_meta.name ->
-            let rec fresh n =
-              let suffix =
-                if n = 0 then
-                  "_constructor"
+    C.FunDeclId.Map.to_seq crate.fun_decls
+    |> Seq.map (fun (id, (decl : C.fun_decl)) ->
+        ( id,
+          match decl.src with
+          | AdtConstructorFun when Hashtbl.mem types decl.item_meta.name ->
+              let rec fresh n =
+                let suffix =
+                  if n = 0 then
+                    "_constructor"
+                  else
+                    "_constructor_" ^ string_of_int n
+                in
+                let rec rename = function
+                  | C.PeIdent (name, d) :: rest -> C.PeIdent (name ^ suffix, d) :: rest
+                  | C.PeInstantiated args :: rest -> C.PeInstantiated args :: rename rest
+                  | _ -> failwith "Unexpected synthetic constructor name"
+                in
+                let name = List.rev (rename (List.rev decl.item_meta.name)) in
+                if Hashtbl.mem occupied name then
+                  fresh (n + 1)
                 else
-                  "_constructor_" ^ string_of_int n
+                  name
               in
-              let rec rename = function
-                | C.PeIdent (name, d) :: rest -> C.PeIdent (name ^ suffix, d) :: rest
-                | C.PeInstantiated args :: rest -> C.PeInstantiated args :: rename rest
-                | _ -> failwith "Unexpected synthetic constructor name"
-              in
-              let name = List.rev (rename (List.rev decl.item_meta.name)) in
-              if Hashtbl.mem occupied name then
-                fresh (n + 1)
-              else
-                name
-            in
-            let name = fresh 0 in
-            Hashtbl.add occupied name ();
-            Hashtbl.add renamed id name;
-            { decl with item_meta = { decl.item_meta with name } }
-        | _ -> decl)
-      crate.fun_decls
+              let name = fresh 0 in
+              Hashtbl.add occupied name ();
+              Hashtbl.add renamed id name;
+              { decl with item_meta = { decl.item_meta with name } }
+          | _ -> decl ))
+    |> C.FunDeclId.Map.of_seq
   in
   let update = function
     | C.IdFun id, name -> C.IdFun id, Option.value ~default:name (Hashtbl.find_opt renamed id)
     | entry -> entry
   in
+  let update_names names =
+    Charon.Meta.AnyDeclIdHashMap.to_seq names
+    |> Seq.map update |> Charon.Meta.AnyDeclIdHashMap.of_seq
+  in
   {
     crate with
     fun_decls;
-    item_names = List.map update crate.item_names;
-    short_names = List.map update crate.short_names;
+    item_names = update_names crate.item_names;
+    short_names = update_names crate.short_names;
   }
 
 (** Keep addressed globals as actual static objects. Expanding a struct constant to a compound

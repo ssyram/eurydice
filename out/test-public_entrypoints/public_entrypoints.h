@@ -15,16 +15,6 @@
 extern "C" {
 #endif
 
-/**
-This function found in impl {public_entrypoints::Api}
-*/
-uint32_t public_entrypoints_answer_2a(void);
-
-/**
-This function found in impl {public_entrypoints::Api}
-*/
-uint32_t public_entrypoints_next_2a(uint32_t value);
-
 void public_entrypoints_main(void);
 
 #if defined(__cplusplus)

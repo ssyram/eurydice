@@ -64,26 +64,21 @@ core_result_eq______u8__92(
     return false;
   }
   const_core_result_Result______u8___x2 uu____0 = { .fst = self, .snd = other };
-  if (uu____0.fst->tag == core_result_Result_Ok)
-  {
-    EURYDICE_ASSERT(uu____0.snd->tag == core_result_Result_Ok, "panic!");
-    /* original Rust expression is not an lvalue in C */
-    void *lvalue0 = (void *)0U;
-    void *const *__self_0 = &lvalue0;
-    /* original Rust expression is not an lvalue in C */
-    void *lvalue = (void *)0U;
-    void *const *__arg1_0 = &lvalue;
-    return core_cmp_impls_eq__________________ef(&__self_0, &__arg1_0);
-  }
-  else
+  if (!(uu____0.fst->tag == core_result_Result_Ok))
   {
     EURYDICE_ASSERT(uu____0.snd->tag == core_result_Result_Err, "panic!");
     const uint8_t *__self_0 = &uu____0.fst->f0;
     const uint8_t *__arg1_0 = &uu____0.snd->f0;
     return core_cmp_impls_eq__________u8__u8__85(&__self_0, &__arg1_0);
   }
-  KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n", __FILE__, __LINE__, "panic!");
-  KRML_HOST_EXIT(255U);
+  EURYDICE_ASSERT(uu____0.snd->tag == core_result_Result_Ok, "panic!");
+  /* original Rust expression is not an lvalue in C */
+  void *lvalue0 = (void *)0U;
+  void *const *__self_0 = &lvalue0;
+  /* original Rust expression is not an lvalue in C */
+  void *lvalue = (void *)0U;
+  void *const *__arg1_0 = &lvalue;
+  return core_cmp_impls_eq__________________ef(&__self_0, &__arg1_0);
 }
 
 /**

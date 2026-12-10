@@ -43,9 +43,9 @@ closure_f_closure_10;
 typedef const Eurydice_arr_58 *closure_f_closure_2;
 
 /**
-This function found in impl {impl core::ops::function::FnMut<(usize,)> for closure::f::{closure#10}<'_0, '_1>}
+This function found in impl {impl core::ops::function::FnMut<(usize,)> for closure::f::{closure#10}<'_0, '_1, '_2>}
 */
-size_t closure_f_call_mut_0a(closure_f_closure_10 *_, size_t tupled_args);
+size_t closure_f_call_mut_6b(closure_f_closure_10 *_, size_t tupled_args);
 
 /**
 This function found in impl {impl core::ops::function::FnMut<(usize,)> for closure::f::{closure#2}<'_0>}

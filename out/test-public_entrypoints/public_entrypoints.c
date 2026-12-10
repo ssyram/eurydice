@@ -7,22 +7,6 @@
 
 #include "public_entrypoints.h"
 
-/**
-This function found in impl {public_entrypoints::Api}
-*/
-uint32_t public_entrypoints_answer_2a(void)
-{
-  return 42U;
-}
-
-/**
-This function found in impl {public_entrypoints::Api}
-*/
-uint32_t public_entrypoints_next_2a(uint32_t value)
-{
-  return value + 1U;
-}
-
 void public_entrypoints_main(void)
 {
 

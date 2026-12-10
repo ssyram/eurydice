@@ -15,9 +15,9 @@ typedef struct const_size_t__x2_s
 const_size_t__x2;
 
 /**
-This function found in impl {impl core::ops::function::FnMut<(usize,)> for closure::f::{closure#10}<'_0, '_1>}
+This function found in impl {impl core::ops::function::FnMut<(usize,)> for closure::f::{closure#10}<'_0, '_1, '_2>}
 */
-size_t closure_f_call_mut_0a(closure_f_closure_10 *_, size_t tupled_args)
+size_t closure_f_call_mut_6b(closure_f_closure_10 *_, size_t tupled_args)
 {
   size_t j = tupled_args;
   return _->fst->data[0U] + *_->snd + j;
@@ -33,7 +33,7 @@ Eurydice_arr_58 closure_f_call_mut_5c(const Eurydice_arr_58 **_, size_t tupled_a
   {
     /* original Rust expression is not an lvalue in C */
     closure_f_closure_10 lvalue = { .fst = *_, .snd = &i0 };
-    arr_struct.data[0U] = closure_f_call_mut_0a(&lvalue, (size_t)0U);
+    arr_struct.data[0U] = closure_f_call_mut_6b(&lvalue, (size_t)0U);
   }
   return arr_struct;
 }
